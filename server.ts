@@ -35,21 +35,32 @@ function extractBearerToken(authHeader?: string): string | null {
 
 async function startServer(): Promise<void> {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '1mb', type: ['application/json', 'text/plain'] }));
 
   const server = http.createServer(app);
 
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
   // Server-side Teacher PIN verification (exam data & real-time sync run on Firebase Firestore)
   app.post('/api/teacher/login', (req, res) => {
-    const body = req.body as { pin?: string };
-    const pin = String(body.pin ?? '');
-    if (!safePinEquals(pin, getTeacherPin())) {
-      res.status(401).json({ error: 'PIN Guru salah. Silakan coba lagi.' });
-      return;
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+        pin?: unknown;
+      };
+      const pin = typeof body.pin === 'string' ? body.pin : String(body.pin ?? '');
+      if (!safePinEquals(pin, getTeacherPin())) {
+        res.status(401).json({ error: 'PIN Guru salah. Silakan coba lagi.' });
+        return;
+      }
+      const token = crypto.randomBytes(32).toString('hex');
+      activeTeacherTokens.add(token);
+      res.json({ token });
+    } catch {
+      res.status(400).json({ error: 'Format permintaan login guru tidak valid.' });
     }
-    const token = crypto.randomBytes(32).toString('hex');
-    activeTeacherTokens.add(token);
-    res.json({ token });
   });
 
   app.post('/api/teacher/logout', (req, res) => {
@@ -57,6 +68,19 @@ async function startServer(): Promise<void> {
     if (token) activeTeacherTokens.delete(token);
     res.json({ ok: true });
   });
+
+  app.use(
+    '/api',
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      const message = err instanceof Error ? err.message : 'Permintaan API tidak valid.';
+      res.status(400).json({ error: message });
+    }
+  );
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

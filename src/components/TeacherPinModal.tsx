@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
-import { ExternalLink, KeyRound, LogIn, ShieldAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { ExternalLink, KeyRound, LogIn, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
 import { checkIsAdmin } from '../services/firestoreExam';
 
@@ -12,6 +12,25 @@ interface TeacherPinModalProps {
   onGoogleSignIn: () => Promise<User | null>;
   onClose: () => void;
   onAuthenticated: (token: string) => void;
+}
+
+function parseFirestoreCheckError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed.error) {
+      if (parsed.error.includes('the client is offline')) {
+        return 'Koneksi ke database Firebase sedang offline. Periksa jaringan internet Anda lalu coba kembali.';
+      }
+      if (parsed.error.includes('Missing or insufficient permissions')) {
+        return 'Izin akses Firestore ditolak untuk akun ini. Pastikan email Google Anda sudah terverifikasi.';
+      }
+      return `Gagal memeriksa hak akses pengawas di Firebase: ${parsed.error}`;
+    }
+  } catch {
+    // Plain error message
+  }
+  return `Gagal memeriksa hak akses pengawas di Firebase: ${raw}`;
 }
 
 export function TeacherPinModal({
@@ -27,11 +46,25 @@ export function TeacherPinModal({
   const [loading, setLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [suggestNewTab, setSuggestNewTab] = useState(false);
+  const [suggestReload, setSuggestReload] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setError(null);
+      setSuggestNewTab(false);
+      setSuggestReload(false);
+    }
+  }, [open]);
 
   if (!open) return null;
 
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+
   const handleGoogleSwitch = async () => {
     setError(null);
+    setSuggestNewTab(false);
+    setSuggestReload(false);
     setSigningIn(true);
     try {
       await onGoogleSignIn();
@@ -43,19 +76,12 @@ export function TeacherPinModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuggestNewTab(false);
+    setSuggestReload(false);
     setLoading(true);
-    try {
-      const res = await fetch('/api/teacher/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin }),
-      });
-      const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setError(data.error || 'PIN tidak valid.');
-        return;
-      }
 
+    try {
+      // 1. Pastikan pengguna sudah masuk dengan akun Google
       let activeUser = firebaseUser;
       if (!activeUser) {
         activeUser = await onGoogleSignIn();
@@ -64,24 +90,93 @@ export function TeacherPinModal({
         return;
       }
 
-      const isAdmin = await checkIsAdmin(activeUser.uid, activeUser.email);
+      // 2. Verifikasi hak akses admin/pengawas di Firebase
+      let isAdmin = false;
+      try {
+        isAdmin = await checkIsAdmin(activeUser.uid, activeUser.email);
+      } catch (adminErr) {
+        console.error('Admin verification error:', adminErr);
+        setError(parseFirestoreCheckError(adminErr));
+        return;
+      }
+
       if (!isAdmin) {
         setError(
-          `Akun Google (${activeUser.email}) belum terdaftar sebagai pengawas di Firebase. Gunakan akun ${PRIMARY_ADMIN_EMAIL} atau tambahkan UID (${activeUser.uid}) oleh admin utama.`
+          `Akun Google (${activeUser.email ?? 'tidak diketahui'}) belum terdaftar sebagai pengawas di Firebase. Gunakan akun ${PRIMARY_ADMIN_EMAIL} atau minta admin utama menambahkan UID (${activeUser.uid}).`
         );
+        return;
+      }
+
+      // 3. Verifikasi PIN Guru di server
+      let res: Response;
+      try {
+        res = await fetch('/api/teacher/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({ pin }),
+        });
+      } catch (fetchErr) {
+        console.error('Teacher PIN fetch error:', fetchErr);
+        if (isInIframe) {
+          setSuggestNewTab(true);
+          setError(
+            'Permintaan verifikasi PIN terblokir di dalam frame pratinjau. Buka halaman ujian di tab baru lalu coba masuk Dashboard Guru kembali.'
+          );
+        } else {
+          setSuggestReload(true);
+          const detail = fetchErr instanceof Error ? fetchErr.message : 'Koneksi terputus';
+          setError(
+            `Tidak dapat menghubungi server verifikasi PIN (${detail}). Muat ulang halaman lalu coba kembali.`
+          );
+        }
+        return;
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      const rawText = await res.text();
+      let data: { token?: string; error?: string } = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as { token?: string; error?: string };
+        } catch {
+          data = {};
+        }
+      }
+
+      if (!contentType.includes('application/json') || res.redirected) {
+        console.error('Unexpected non-JSON response from /api/teacher/login:', res.status, contentType);
+        if (isInIframe) {
+          setSuggestNewTab(true);
+          setError(
+            `Sesi pratinjau mengalihkan permintaan verifikasi (HTTP ${res.status}). Silakan buka halaman di tab baru untuk masuk Dashboard Guru.`
+          );
+        } else {
+          setSuggestReload(true);
+          setError(
+            `Server verifikasi PIN mengembalikan respons tidak terduga (HTTP ${res.status}). Muat ulang halaman untuk menyegarkan sesi lalu coba lagi.`
+          );
+        }
+        return;
+      }
+
+      if (!res.ok || !data.token) {
+        setError(data.error || 'PIN Guru salah. Silakan coba lagi.');
         return;
       }
 
       setPin('');
       onAuthenticated(data.token);
-    } catch {
-      setError('Gagal memverifikasi akses dashboard guru. Periksa koneksi Anda.');
     } finally {
       setLoading(false);
     }
   };
 
   const displayError = error || authError;
+  const showNewTabButton = suggestNewTab || authSuggestNewTab;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
@@ -154,7 +249,7 @@ export function TeacherPinModal({
                 <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{displayError}</span>
               </div>
-              {authSuggestNewTab && (
+              {showNewTabButton && (
                 <a
                   href={typeof window !== 'undefined' ? window.location.href : '#'}
                   target="_blank"
@@ -164,6 +259,16 @@ export function TeacherPinModal({
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>Buka di Tab Baru untuk Login</span>
                 </a>
+              )}
+              {suggestReload && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Muat Ulang Halaman</span>
+                </button>
               )}
             </div>
           )}
