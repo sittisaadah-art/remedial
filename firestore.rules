@@ -113,7 +113,7 @@ service cloud.firestore {
         && (!('studentEmail' in data) || (data.studentEmail is string && data.studentEmail.size() <= 160))
         && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
         && data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 40
-        && data.className is string && data.className.size() >= 2 && data.className.size() <= 20
+        && data.className is string && data.className.size() >= 2 && data.className.size() <= 40
         && data.grade in ['VII', 'VIII']
         && data.status in ['in_progress', 'finalizing', 'terminated_finalizing', 'submitted', 'terminated_violation']
         && data.questionOrder is list && data.questionOrder.size() >= 1 && data.questionOrder.size() <= 100 && data.questionOrder[0] is string

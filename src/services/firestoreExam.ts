@@ -385,7 +385,7 @@ export async function startExamSessionInFirestore(params: {
 
   const studentName = params.studentName.trim().slice(0, 120);
   const nis = (params.nis.trim() || '-').slice(0, 40);
-  const className = params.className.trim().slice(0, 20);
+  const className = params.className.trim().slice(0, 40);
   const grade = params.grade;
 
   if (studentName.length < 2) {

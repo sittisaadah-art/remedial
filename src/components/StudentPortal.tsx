@@ -34,8 +34,18 @@ interface StudentPortalProps {
 }
 
 const ROMBEL_BY_GRADE: Record<GradeLevel, string[]> = {
-  VII: ['7A', '7B', '7C', '7D'],
-  VIII: ['8A', '8B', '8C', '8D'],
+  VII: [
+    'VII Akademik',
+    'VII Cambridge',
+    'VII Cambridge (3)',
+    'VII Tahfidz',
+    'VII Tahfidz Middle East',
+  ],
+  VIII: [
+    'VIII Akademik',
+    'VIII Cambridge',
+    'VIII Tahfidz Middle East',
+  ],
 };
 
 export function StudentPortal({
@@ -55,7 +65,7 @@ export function StudentPortal({
   const [studentName, setStudentName] = useState('');
   const [nis, setNis] = useState('');
   const [grade, setGrade] = useState<GradeLevel>('VII');
-  const [className, setClassName] = useState('7A');
+  const [className, setClassName] = useState('VII Akademik');
   const [pledgeAccepted, setPledgeAccepted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -309,7 +319,7 @@ export function StudentPortal({
                   >
                     {ROMBEL_BY_GRADE[grade].map((r) => (
                       <option key={r} value={r}>
-                        Kelas {r}
+                        {r}
                       </option>
                     ))}
                   </select>

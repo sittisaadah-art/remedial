@@ -201,7 +201,7 @@
         "className": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 20
+          "maxLength": 40
         },
         "grade": {
           "type": "string",
