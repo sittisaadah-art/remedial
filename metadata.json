@@ -1,0 +1,6 @@
+{
+  "name": "PSAS Informatika Ar Rohmah Bogor IIBS",
+  "description": "Sistem Ujian PSAS Informatika SMP Ar Rohmah Bogor IIBS berbasis web dengan pengawasan integritas full-screen, penilaian real-time, pembahasan mandiri, cetak PDF, dan dashboard guru langsung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
