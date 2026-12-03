@@ -581,7 +581,7 @@
           "A",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Berpikir Komputasional",
         "explanation": "Pernyataan A (Dekomposisi) dan D (Algoritma) benar. Pernyataan B dan C tertukar definisinya: mencari kesamaan adalah pengenalan pola, sedangkan menyaring informasi relevan adalah abstraksi."
       },
@@ -614,7 +614,7 @@
           "A",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Data and Information",
         "explanation": "Data consists of raw facts (numbers, words, images, symbols) and must be processed and analyzed to produce meaningful information (A and C)."
       },
@@ -650,7 +650,7 @@
           "B",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Antarmuka Spreadsheet",
         "explanation": "Nomor (5) menunjukkan sel aktif di B3 (kolom B baris 3), dan nomor (6) adalah tab lembar kerja aktif (Sheet1). Nomor (3) adalah header kolom (huruf), sedangkan nomor (2) adalah Formula Bar."
       },
@@ -731,7 +731,7 @@
           "C",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Fungsi Spreadsheet",
         "explanation": "Total nilai C2:C7 = 85 + 92 + 78 + 88 + 65 + 72 = 480. Rumus =SUM(C2:C7) menghasilkan 480, dan =AVERAGE(C2:C7)*6 = 80 * 6 = 480."
       },
@@ -764,7 +764,7 @@
           "B",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Penulisan Rumus & Range",
         "explanation": "Range B3:D4 mencakup kolom B, C, D dan baris 3, 4 sehingga terdiri atas 6 sel (B3, B4, C3, C4, D3, D4). Pengaturan regional Indonesia menggunakan pemisah titik koma (;)."
       },
@@ -845,7 +845,7 @@
           "A",
           "B"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Fungsi LARGE & SMALL",
         "explanation": "Urutan data dari kecil ke besar: 65, 72, 78, 85, 88, 92. Nilai terbesar ke-2 (=LARGE(C2:C7;2)) adalah 88, dan nilai terkecil ke-5 (=SMALL(C2:C7;5)) juga 88."
       },
@@ -878,7 +878,7 @@
           "C",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Logical Functions",
         "explanation": "AND returns TRUE only when every argument evaluates to TRUE, and NOT inverts a boolean value. OR returns TRUE if at least one condition is TRUE, and IF can return any custom text, number, or formula."
       },
@@ -911,7 +911,7 @@
           "A",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Fitur Filter",
         "explanation": "Filter menyembunyikan baris yang tidak cocok sementara waktu tanpa menghapusnya (A) dan memunculkan tombol panah drop-down di setiap header kolom (C). Mengurutkan data adalah fungsi Sort."
       },
@@ -944,7 +944,7 @@
           "B",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Computational Thinking",
         "explanation": "Splitting a plan into food, transport, and games demonstrates decomposition (B), while noticing and reusing a yearly budget similarity demonstrates pattern recognition (C)."
       },
@@ -977,7 +977,7 @@
           "A",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Visualisasi Data (Grafik)",
         "explanation": "Grafik lingkaran (pie chart) tepat untuk menunjukkan proporsi/persentase terhadap keseluruhan (A), sedangkan grafik batang (bar/column chart) tepat untuk membandingkan jumlah antar kategori atau bulan (D)."
       },
@@ -1311,7 +1311,7 @@
           "dekomposisi",
           "decomposition"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Berpikir Komputasional",
         "explanation": "Dekomposisi adalah komponen berpikir komputasional berupa pemecahan masalah kompleks menjadi submasalah yang lebih kecil dan terkelola."
       },
@@ -1326,7 +1326,7 @@
         "acceptedAnswers": [
           "c5"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Alamat Sel Spreadsheet",
         "explanation": "Alamat sel ditulis dengan menyebutkan nama kolom (huruf) diikuti nomor baris, sehingga kolom C baris 5 beralamat C5."
       },
@@ -1341,7 +1341,7 @@
         "acceptedAnswers": [
           "input"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Cross-Sheet Reference",
         "explanation": "In spreadsheet syntax `=SheetName!CellAddress`, the name before the exclamation mark (`!`) refers to the source worksheet, which is `Input`."
       },
@@ -1357,7 +1357,7 @@
           "pola",
           "pattern"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Berpikir Komputasional",
         "explanation": "Mengamati kemiripan atau tren berulang dari waktu ke waktu disebut pengenalan pola (pattern recognition)."
       },
@@ -1372,7 +1372,7 @@
         "acceptedAnswers": [
           "scratch"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Pemrograman Visual",
         "explanation": "Scratch adalah bahasa pemrograman visual berbasis blok yang dikembangkan oleh Lifelong Kindergarten Group di MIT Media Lab."
       },
@@ -1389,7 +1389,7 @@
           "analisis",
           "penafsiran"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Interpretasi Data",
         "explanation": "Interpretasi data adalah proses menafsirkan, memberi makna, dan menarik kesimpulan dari data atau grafik untuk mendukung pengambilan keputusan."
       },
@@ -1405,7 +1405,7 @@
           "fill",
           "fill color"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Pemformatan Sel",
         "explanation": "Fill Color digunakan untuk memberi warna latar belakang sel pada spreadsheet."
       },
@@ -1468,7 +1468,7 @@
         "acceptedAnswers": [
           "107"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Spreadsheet Formulas",
         "explanation": "AVERAGE(C2:C7) = 480 / 6 = 80. MAX(C2:C7) = 92. MIN(C2:C7) = 65. Thus 80 + 92 - 65 = 107."
       },
@@ -1484,7 +1484,7 @@
           "=b4*$f$1",
           "b4*$f$1"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Referensi Relatif & Absolut",
         "explanation": "Ketika disalin turun 2 baris dari D2 ke D4, referensi relatif B2 berubah menjadi B4, sedangkan referensi absolut $F$1 tetap tidak berubah ($F$1). Hasilnya =B4*$F$1."
       },
@@ -1505,7 +1505,7 @@
           "kotak",
           "square"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Pemrograman Visual Scratch",
         "explanation": "Sprite berjalan 10 langkah lalu berbelok 90\u00b0 ke kanan dan diulang 4 kali dengan pena aktif (pen down), membentuk 4 sisi sama panjang dan 4 sudut siku-siku, yaitu bangun datar persegi."
       }
@@ -2043,7 +2043,7 @@
           "A",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Filter Data Spreadsheet",
         "explanation": "Peserta Lomba Coding dengan Nilai > 85 adalah Adit (88) dan Dimas (95). Fikri nilainya 82 (tidak > 85) dan Bella ikut lomba Desain."
       },
@@ -2076,7 +2076,7 @@
           "A",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Chart Selection",
         "explanation": "Line charts show trends over time (A), while pie charts show proportions of a whole (D)."
       },
@@ -2145,7 +2145,7 @@
           "B",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Formula Rata-rata",
         "explanation": "Jumlah B2:B6 = 85 + 70 + 90 + 60 + 95 = 400, banyak data = 5. Maka =AVERAGE(B2:B6) = 80 dan =SUM(B2:B6)/COUNT(B2:B6) = 400/5 = 80."
       },
@@ -2184,7 +2184,7 @@
           "B",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Alur Input-Proses-Output",
         "explanation": "Fungsi input() menerima masukan pengguna dalam bentuk string (B), sedangkan ekspresi int(angka1) + int(angka2) melakukan proses konversi dan penjumlahan (C). Baris print() adalah output."
       },
@@ -2217,7 +2217,7 @@
           "C",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Konsep Himpunan",
         "explanation": "Himpunan harus terdefinisi dengan jelas (well-defined). \"Bilangan prima < 10\" ({2,3,5,7}) dan \"nilai rata-rata > 85\" memiliki tolok ukur pasti, sedangkan \"pintar\" dan \"lezat\" bersifat subjektif."
       },
@@ -2280,7 +2280,7 @@
           "A",
           "B"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Operasi Himpunan",
         "explanation": "A = {Ali, Budi, Cici, Dedi, Evi}, B = {Cici, Evi, Fani, Gita}. Maka A \u2212 B = {Ali, Budi, Dedi} (A benar), dan A \u222a B = {Ali, Budi, Cici, Dedi, Evi, Fani, Gita} berjumlah 7 anggota (B benar)."
       },
@@ -2313,7 +2313,7 @@
           "A",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Number Systems",
         "explanation": "745\u2088 = 7\u00d78\u00b2 + 4\u00d78\u00b9 + 5\u00d78\u2070 = 448 + 32 + 5 = 485 (A is true). Hexadecimal uses 0\u20139 and A\u2013F where F equals 15 (C is true)."
       },
@@ -2346,7 +2346,7 @@
           "B",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Operasi Modulo",
         "explanation": "17 dibagi 5 = 3 sisa 2 (17 mod 5 = 2), dan 7 dibagi 10 = 0 sisa 7 (7 mod 10 = 7). Sedangkan 15 mod 4 = 3 dan 9 mod 3 = 0."
       },
@@ -2379,7 +2379,7 @@
           "C",
           "D"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Stack Data Structure",
         "explanation": "A stack follows LIFO (Last In First Out), where push adds to the top and pop removes from the top (C and D)."
       },
@@ -2412,7 +2412,7 @@
           "A",
           "C"
         ],
-        "points": 3,
+        "points": 2,
         "topic": "Notasi Postfix & Stack",
         "explanation": "Push 6, 2, 3 \u2192 stack [6, 2, 3]. Saat bertemu +, pop 3 dan 2 lalu 2 + 3 = 5 \u2192 stack menjadi [6, 5] (A benar). Berikutnya * menghitung 6 \u00d7 5 = 30 \u2192 stack [30], push 4 \u2192 [30, 4], lalu \u2212 menghitung 30 \u2212 4 = 26 (C benar). Bentuk infix sebenarnya adalah 6 \u00d7 (2 + 3) \u2212 4."
       },
@@ -2736,7 +2736,7 @@
           "all",
           "find all"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Pencarian Data (Find)",
         "explanation": "Tombol \"Find All\" pada kotak dialog Find and Replace menampilkan daftar seluruh sel yang cocok sekaligus."
       },
@@ -2755,7 +2755,7 @@
           "pencaran",
           "titik"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Visualisasi Korelasi Data",
         "explanation": "Grafik sebar (scatter plot) digunakan untuk mengamati hubungan atau korelasi antara dua variabel numerik (lama belajar dan nilai ulangan)."
       },
@@ -2770,7 +2770,7 @@
         "acceptedAnswers": [
           "countif"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Spreadsheet Functions",
         "explanation": "COUNTIF counts the number of cells within a range that meet a single condition (e.g., =COUNTIF(B2:B11;\">80\"))."
       },
@@ -2818,7 +2818,7 @@
           "50",
           "50%"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Formula Persentase COUNTIF",
         "explanation": "Nilai >= 80 ada 5 siswa (85, 90, 80, 100, 95) dari total 10 siswa (COUNT = 10). Maka 5 / 10 * 100 = 50."
       },
@@ -2840,7 +2840,7 @@
           "proses",
           "process"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Alur Input-Proses-Output",
         "explanation": "Baris yang melakukan pengolahan dan perhitungan data input merupakan komponen proses (process)."
       },
@@ -2863,7 +2863,7 @@
           "\"34\"",
           "'34'"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Tipe Data String Python",
         "explanation": "Tanpa int(), fungsi input() menghasilkan teks (string). Operator + pada string melakukan penggabungan (concatenation), sehingga \"3\" + \"4\" menghasilkan \"34\"."
       },
@@ -2879,7 +2879,7 @@
           "biner",
           "binary"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Sistem Bilangan Biner",
         "explanation": "Sistem bilangan berbasis 2 yang hanya terdiri atas digit 0 dan 1 disebut sistem bilangan biner (binary)."
       },
@@ -2894,7 +2894,7 @@
         "acceptedAnswers": [
           "110100"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Decimal to Binary",
         "explanation": "52 \u00f7 2 = 26 rem 0; 26 \u00f7 2 = 13 rem 0; 13 \u00f7 2 = 6 rem 1; 6 \u00f7 2 = 3 rem 0; 3 \u00f7 2 = 1 rem 1; 1 \u00f7 2 = 0 rem 1. Reading remainders from last to first gives 110100."
       },
@@ -2932,7 +2932,7 @@
           "5",
           "lima"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Gabungan Himpunan",
         "explanation": "A \u222a B = {Adit, Dimas, Fikri, Bella, Cahya}. Karena Dimas mengikuti keduanya, ia hanya dihitung satu kali, sehingga totalnya 5 siswa."
       },
@@ -2947,7 +2947,7 @@
         "acceptedAnswers": [
           "24"
         ],
-        "points": 3,
+        "points": 4,
         "topic": "Evaluasi Postfix",
         "explanation": "Push 12, push 4 \u2192 operator \u2212 menghitung 12 \u2212 4 = 8 \u2192 stack [8]. Push 3 \u2192 stack [8, 3] \u2192 operator * menghitung 8 \u00d7 3 = 24."
       }

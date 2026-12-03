@@ -304,7 +304,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Algoritma adalah menyusun langkah-langkah yang sistematis untuk menyelesaikan masalah.' },
     ],
     correctAnswer: ['A', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Berpikir Komputasional',
     explanation:
       'Pernyataan A (Dekomposisi) dan D (Algoritma) benar. Pernyataan B dan C tertukar definisinya: mencari kesamaan adalah pengenalan pola, sedangkan menyaring informasi relevan adalah abstraksi.',
@@ -323,7 +323,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Data analysis means deleting the data that is hard to understand.' },
     ],
     correctAnswer: ['A', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Data and Information',
     explanation:
       'Data consists of raw facts (numbers, words, images, symbols) and must be processed and analyzed to produce meaningful information (A and C).',
@@ -345,7 +345,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Nomor (2) digunakan untuk berpindah antarlembar kerja.' },
     ],
     correctAnswer: ['B', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Antarmuka Spreadsheet',
     explanation:
       'Nomor (5) menunjukkan sel aktif di B3 (kolom B baris 3), dan nomor (6) adalah tab lembar kerja aktif (Sheet1). Nomor (3) adalah header kolom (huruf), sedangkan nomor (2) adalah Formula Bar.',
@@ -366,7 +366,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: '=AVERAGE(C2:C7)*6' },
     ],
     correctAnswer: ['C', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Fungsi Spreadsheet',
     explanation:
       'Total nilai C2:C7 = 85 + 92 + 78 + 88 + 65 + 72 = 480. Rumus =SUM(C2:C7) menghasilkan 480, dan =AVERAGE(C2:C7)*6 = 80 * 6 = 480.',
@@ -385,7 +385,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Pada komputer dengan pengaturan regional Indonesia, pemisah parameter umumnya berupa tanda titik koma (;).' },
     ],
     correctAnswer: ['B', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Penulisan Rumus & Range',
     explanation:
       'Range B3:D4 mencakup kolom B, C, D dan baris 3, 4 sehingga terdiri atas 6 sel (B3, B4, C3, C4, D3, D4). Pengaturan regional Indonesia menggunakan pemisah titik koma (;).',
@@ -406,7 +406,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: '=MAX(C2:C7)' },
     ],
     correctAnswer: ['A', 'B'],
-    points: 3,
+    points: 2,
     topic: 'Fungsi LARGE & SMALL',
     explanation:
       'Urutan data dari kecil ke besar: 65, 72, 78, 85, 88, 92. Nilai terbesar ke-2 (=LARGE(C2:C7;2)) adalah 88, dan nilai terkecil ke-5 (=SMALL(C2:C7;5)) juga 88.',
@@ -425,7 +425,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'NOT reverses a logical value: TRUE becomes FALSE and FALSE becomes TRUE.' },
     ],
     correctAnswer: ['C', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Logical Functions',
     explanation:
       'AND returns TRUE only when every argument evaluates to TRUE, and NOT inverts a boolean value. OR returns TRUE if at least one condition is TRUE, and IF can return any custom text, number, or formula.',
@@ -444,7 +444,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Data yang tersembunyi oleh Filter akan terhapus secara permanen.' },
     ],
     correctAnswer: ['A', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Fitur Filter',
     explanation:
       'Filter menyembunyikan baris yang tidak cocok sementara waktu tanpa menghapusnya (A) dan memunculkan tombol panah drop-down di setiap header kolom (C). Mengurutkan data adalah fungsi Sort.',
@@ -463,7 +463,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Asking the teacher to make every decision.' },
     ],
     correctAnswer: ['B', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Computational Thinking',
     explanation:
       'Splitting a plan into food, transport, and games demonstrates decomposition (B), while noticing and reusing a yearly budget similarity demonstrates pattern recognition (C).',
@@ -483,7 +483,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Perbandingan jumlah buku yang terjual setiap bulan – grafik batang' },
     ],
     correctAnswer: ['A', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Visualisasi Data (Grafik)',
     explanation:
       'Grafik lingkaran (pie chart) tepat untuk menunjukkan proporsi/persentase terhadap keseluruhan (A), sedangkan grafik batang (bar/column chart) tepat untuk membandingkan jumlah antar kategori atau bulan (D).',
@@ -685,7 +685,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Proses memecah masalah yang kompleks menjadi bagian-bagian yang lebih kecil agar lebih mudah diselesaikan disebut ....',
     correctAnswer: 'dekomposisi',
     acceptedAnswers: ['dekomposisi', 'decomposition'],
-    points: 3,
+    points: 4,
     topic: 'Berpikir Komputasional',
     explanation:
       'Dekomposisi adalah komponen berpikir komputasional berupa pemecahan masalah kompleks menjadi submasalah yang lebih kecil dan terkelola.',
@@ -700,7 +700,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Sebuah sel pada spreadsheet terletak pada kolom C dan baris 5. Alamat sel tersebut adalah ....',
     correctAnswer: 'C5',
     acceptedAnswers: ['c5'],
-    points: 3,
+    points: 4,
     topic: 'Alamat Sel Spreadsheet',
     explanation:
       'Alamat sel ditulis dengan menyebutkan nama kolom (huruf) diikuti nomor baris, sehingga kolom C baris 5 beralamat C5.',
@@ -715,7 +715,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'A cell in Sheet1 contains the formula =Input!B3. This formula takes the value of cell B3 from the worksheet named ....',
     correctAnswer: 'Input',
     acceptedAnswers: ['input'],
-    points: 3,
+    points: 4,
     topic: 'Cross-Sheet Reference',
     explanation:
       'In spreadsheet syntax `=SheetName!CellAddress`, the name before the exclamation mark (`!`) refers to the source worksheet, which is `Input`.',
@@ -730,7 +730,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Rina memperhatikan bahwa setiap tahun penjualan es krim di kantin sekolah meningkat pada musim kemarau. Ia memanfaatkan kesamaan tersebut untuk memperkirakan stok tahun berikutnya. Komponen berpikir komputasional yang diterapkan Rina adalah pengenalan ....',
     correctAnswer: 'pola',
     acceptedAnswers: ['pola', 'pattern'],
-    points: 3,
+    points: 4,
     topic: 'Berpikir Komputasional',
     explanation:
       'Mengamati kemiripan atau tren berulang dari waktu ke waktu disebut pengenalan pola (pattern recognition).',
@@ -745,7 +745,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Bahasa pemrograman berbasis blok yang dikembangkan oleh MIT Media Lab dan memudahkan pemula membuat animasi serta permainan dengan menyusun blok perintah disebut ....',
     correctAnswer: 'Scratch',
     acceptedAnswers: ['scratch'],
-    points: 3,
+    points: 4,
     topic: 'Pemrograman Visual',
     explanation:
       'Scratch adalah bahasa pemrograman visual berbasis blok yang dikembangkan oleh Lifelong Kindergarten Group di MIT Media Lab.',
@@ -760,7 +760,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Setelah melihat grafik jumlah pengunjung perpustakaan, Bu Ani menyimpulkan bahwa hari Jumat paling ramai sehingga ia menambah petugas pada hari itu. Kegiatan memberi makna dan menarik kesimpulan dari data tersebut disebut ... data.',
     correctAnswer: 'interpretasi',
     acceptedAnswers: ['interpretasi', 'analisis', 'penafsiran'],
-    points: 3,
+    points: 4,
     topic: 'Interpretasi Data',
     explanation:
       'Interpretasi data adalah proses menafsirkan, memberi makna, dan menarik kesimpulan dari data atau grafik untuk mendukung pengambilan keputusan.',
@@ -775,7 +775,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Raka memilih sel A1 sampai E1 pada tabelnya, lalu ingin memberi warna latar pada judul kolom tersebut. Perintah yang harus ia gunakan adalah ... Color.',
     correctAnswer: 'Fill',
     acceptedAnswers: ['fill', 'fill color'],
-    points: 3,
+    points: 4,
     topic: 'Pemformatan Sel',
     explanation:
       'Fill Color digunakan untuk memberi warna latar belakang sel pada spreadsheet.',
@@ -792,7 +792,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Cell E2 contains the formula =AVERAGE(C2:C7)+MAX(C2:C7)-MIN(C2:C7). What value is displayed in cell E2?',
     correctAnswer: '107',
     acceptedAnswers: ['107'],
-    points: 3,
+    points: 4,
     topic: 'Spreadsheet Formulas',
     explanation:
       'AVERAGE(C2:C7) = 480 / 6 = 80. MAX(C2:C7) = 92. MIN(C2:C7) = 65. Thus 80 + 92 - 65 = 107.',
@@ -807,7 +807,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Pada sebuah spreadsheet, sel D2 berisi rumus =B2*$F$1. Rumus tersebut disalin ke sel D4 menggunakan Fill Handle. Rumus yang muncul pada sel D4 adalah ....',
     correctAnswer: '=B4*$F$1',
     acceptedAnswers: ['=b4*$f$1', 'b4*$f$1'],
-    points: 3,
+    points: 4,
     topic: 'Referensi Relatif & Absolut',
     explanation:
       'Ketika disalin turun 2 baris dari D2 ke D4, referensi relatif B2 berubah menjadi B4, sedangkan referensi absolut $F$1 tetap tidak berubah ($F$1). Hasilnya =B4*$F$1.',
@@ -825,7 +825,7 @@ export const CLASS_VII_QUESTIONS: ExamQuestion[] = [
       'Skrip pada gambar dijalankan pada sprite yang menghadap ke kanan. Bangun datar yang tergambar oleh jejak pena sprite adalah ....',
     correctAnswer: 'persegi',
     acceptedAnswers: ['persegi', 'bujur sangkar', 'kotak', 'square'],
-    points: 3,
+    points: 4,
     topic: 'Pemrograman Visual Scratch',
     explanation:
       'Sprite berjalan 10 langkah lalu berbelok 90° ke kanan dan diulang 4 kali dengan pena aktif (pen down), membentuk 4 sisi sama panjang dan 4 sudut siku-siku, yaitu bangun datar persegi.',
@@ -1113,7 +1113,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Fikri' },
     ],
     correctAnswer: ['A', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Filter Data Spreadsheet',
     explanation:
       'Peserta Lomba Coding dengan Nilai > 85 adalah Adit (88) dan Dimas (95). Fikri nilainya 82 (tidak > 85) dan Bella ikut lomba Desain.',
@@ -1133,7 +1133,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Pie chart – showing the proportion of each category to the whole' },
     ],
     correctAnswer: ['A', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Chart Selection',
     explanation:
       'Line charts show trends over time (A), while pie charts show proportions of a whole (D).',
@@ -1164,7 +1164,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: '=SUM(B2:B6)/COUNT(B2:B6)' },
     ],
     correctAnswer: ['B', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Formula Rata-rata',
     explanation:
       'Jumlah B2:B6 = 85 + 70 + 90 + 60 + 95 = 400, banyak data = 5. Maka =AVERAGE(B2:B6) = 80 dan =SUM(B2:B6)/COUNT(B2:B6) = 400/5 = 80.',
@@ -1190,7 +1190,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Nilai yang tersimpan di variabel angka1 sudah bertipe bilangan bulat (integer).' },
     ],
     correctAnswer: ['B', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Alur Input-Proses-Output',
     explanation:
       'Fungsi input() menerima masukan pengguna dalam bentuk string (B), sedangkan ekspresi int(angka1) + int(angka2) melakukan proses konversi dan penjumlahan (C). Baris print() adalah output.',
@@ -1210,7 +1210,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Kumpulan siswa kelas VIII yang nilai rata-rata semua mata pelajarannya di atas 85' },
     ],
     correctAnswer: ['C', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Konsep Himpunan',
     explanation:
       'Himpunan harus terdefinisi dengan jelas (well-defined). "Bilangan prima < 10" ({2,3,5,7}) dan "nilai rata-rata > 85" memiliki tolok ukur pasti, sedangkan "pintar" dan "lezat" bersifat subjektif.',
@@ -1241,7 +1241,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Himpunan A ∪ B memiliki 9 anggota' },
     ],
     correctAnswer: ['A', 'B'],
-    points: 3,
+    points: 2,
     topic: 'Operasi Himpunan',
     explanation:
       'A = {Ali, Budi, Cici, Dedi, Evi}, B = {Cici, Evi, Fani, Gita}. Maka A − B = {Ali, Budi, Dedi} (A benar), dan A ∪ B = {Ali, Budi, Cici, Dedi, Evi, Fani, Gita} berjumlah 7 anggota (B benar).',
@@ -1260,7 +1260,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'The hexadecimal digit F represents the decimal number 16.' },
     ],
     correctAnswer: ['A', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Number Systems',
     explanation:
       '745₈ = 7×8² + 4×8¹ + 5×8⁰ = 448 + 32 + 5 = 485 (A is true). Hexadecimal uses 0–9 and A–F where F equals 15 (C is true).',
@@ -1280,7 +1280,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: '7 mod 10 = 7' },
     ],
     correctAnswer: ['B', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Operasi Modulo',
     explanation:
       '17 dibagi 5 = 3 sisa 2 (17 mod 5 = 2), dan 7 dibagi 10 = 0 sisa 7 (7 mod 10 = 7). Sedangkan 15 mod 4 = 3 dan 9 mod 3 = 0.',
@@ -1300,7 +1300,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'A stack follows the LIFO (Last In First Out) principle.' },
     ],
     correctAnswer: ['C', 'D'],
-    points: 3,
+    points: 2,
     topic: 'Stack Data Structure',
     explanation:
       'A stack follows LIFO (Last In First Out), where push adds to the top and pop removes from the top (C and D).',
@@ -1320,7 +1320,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       { key: 'D', text: 'Bentuk infix yang setara dengan ekspresi tersebut adalah 6 × 2 + 3 − 4.' },
     ],
     correctAnswer: ['A', 'C'],
-    points: 3,
+    points: 2,
     topic: 'Notasi Postfix & Stack',
     explanation:
       'Push 6, 2, 3 → stack [6, 2, 3]. Saat bertemu +, pop 3 dan 2 lalu 2 + 3 = 5 → stack menjadi [6, 5] (A benar). Berikutnya * menghitung 6 × 5 = 30 → stack [30], push 4 → [30, 4], lalu − menghitung 30 − 4 = 26 (C benar). Bentuk infix sebenarnya adalah 6 × (2 + 3) − 4.',
@@ -1547,7 +1547,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Dina mencari kata kunci "Peralatan Kantor" pada tabel inventaris yang sangat besar menggunakan kotak dialog Find and Replace. Tombol yang digunakan untuk menampilkan semua data yang sesuai dengan kata kunci sekaligus adalah tombol Find ....',
     correctAnswer: 'All',
     acceptedAnswers: ['all', 'find all'],
-    points: 3,
+    points: 4,
     topic: 'Pencarian Data (Find)',
     explanation:
       'Tombol "Find All" pada kotak dialog Find and Replace menampilkan daftar seluruh sel yang cocok sekaligus.',
@@ -1562,7 +1562,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Rina mengumpulkan data lama belajar (dalam jam) dan nilai ulangan Informatika dari 30 temannya. Ia ingin melihat apakah ada hubungan antara kedua variabel tersebut. Jenis grafik yang paling sesuai adalah grafik ....',
     correctAnswer: 'scatter',
     acceptedAnswers: ['scatter', 'scatter plot', 'sebar', 'pencaran', 'titik'],
-    points: 3,
+    points: 4,
     topic: 'Visualisasi Korelasi Data',
     explanation:
       'Grafik sebar (scatter plot) digunakan untuk mengamati hubungan atau korelasi antara dua variabel numerik (lama belajar dan nilai ulangan).',
@@ -1577,7 +1577,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'The exam scores of 10 students are stored in cells B2 to B11. Write the name of the spreadsheet function used to count how many students got a score greater than 80.',
     correctAnswer: 'COUNTIF',
     acceptedAnswers: ['countif'],
-    points: 3,
+    points: 4,
     topic: 'Spreadsheet Functions',
     explanation:
       'COUNTIF counts the number of cells within a range that meet a single condition (e.g., =COUNTIF(B2:B11;">80")).',
@@ -1598,7 +1598,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Jika sel C1 diisi formula =COUNTIF(A2:A11,">=80")/COUNT(A2:A11)*100, angka yang ditampilkan pada sel C1 adalah ....',
     correctAnswer: '50',
     acceptedAnswers: ['50', '50%'],
-    points: 3,
+    points: 4,
     topic: 'Formula Persentase COUNTIF',
     explanation:
       'Nilai >= 80 ada 5 siswa (85, 90, 80, 100, 95) dari total 10 siswa (COUNT = 10). Maka 5 / 10 * 100 = 50.',
@@ -1619,7 +1619,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Baris hasil = int(angka1) + int(angka2) merupakan komponen ... dalam alur input-proses-output.',
     correctAnswer: 'proses',
     acceptedAnswers: ['proses', 'process'],
-    points: 3,
+    points: 4,
     topic: 'Alur Input-Proses-Output',
     explanation:
       'Baris yang melakukan pengolahan dan perhitungan data input merupakan komponen proses (process).',
@@ -1640,7 +1640,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Jika bagian int() dihapus sehingga barisnya menjadi hasil = angka1 + angka2, lalu pengguna mengetik 3 dan 4, nilai hasil yang ditampilkan adalah ....',
     correctAnswer: '34',
     acceptedAnswers: ['34', '"34"', "'34'"],
-    points: 3,
+    points: 4,
     topic: 'Tipe Data String Python',
     explanation:
       'Tanpa int(), fungsi input() menghasilkan teks (string). Operator + pada string melakukan penggabungan (concatenation), sehingga "3" + "4" menghasilkan "34".',
@@ -1655,7 +1655,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Komputer bekerja menggunakan dua kondisi sinyal listrik, yaitu nyala (on) dan mati (off), yang dilambangkan dengan angka 1 dan 0. Sistem bilangan yang hanya menggunakan digit 0 dan 1 disebut sistem bilangan ....',
     correctAnswer: 'biner',
     acceptedAnswers: ['biner', 'binary'],
-    points: 3,
+    points: 4,
     topic: 'Sistem Bilangan Biner',
     explanation:
       'Sistem bilangan berbasis 2 yang hanya terdiri atas digit 0 dan 1 disebut sistem bilangan biner (binary).',
@@ -1670,7 +1670,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Convert the decimal number 52 into binary using repeated division by 2. The binary number is ....',
     correctAnswer: '110100',
     acceptedAnswers: ['110100'],
-    points: 3,
+    points: 4,
     topic: 'Decimal to Binary',
     explanation:
       '52 ÷ 2 = 26 rem 0; 26 ÷ 2 = 13 rem 0; 13 ÷ 2 = 6 rem 1; 6 ÷ 2 = 3 rem 0; 3 ÷ 2 = 1 rem 1; 1 ÷ 2 = 0 rem 1. Reading remainders from last to first gives 110100.',
@@ -1695,7 +1695,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Banyak siswa yang mengikuti paling sedikit satu dari kedua lomba, yaitu banyak anggota A ∪ B, adalah ... siswa.',
     correctAnswer: '5',
     acceptedAnswers: ['5', 'lima'],
-    points: 3,
+    points: 4,
     topic: 'Gabungan Himpunan',
     explanation:
       'A ∪ B = {Adit, Dimas, Fikri, Bella, Cahya}. Karena Dimas mengikuti keduanya, ia hanya dihitung satu kali, sehingga totalnya 5 siswa.',
@@ -1710,7 +1710,7 @@ export const CLASS_VIII_QUESTIONS: ExamQuestion[] = [
       'Operasi perhitungan menggunakan notasi postfix: 12 4 - 3 *. Dengan memanfaatkan stack, hasil perhitungan notasi postfix tersebut adalah ....',
     correctAnswer: '24',
     acceptedAnswers: ['24'],
-    points: 3,
+    points: 4,
     topic: 'Evaluasi Postfix',
     explanation:
       'Push 12, push 4 → operator − menghitung 12 − 4 = 8 → stack [8]. Push 3 → stack [8, 3] → operator * menghitung 8 × 3 = 24.',

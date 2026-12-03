@@ -77,7 +77,7 @@ export function ExamResult({ result, onReturnHome }: ExamResultProps) {
             <SchoolLogo className="h-14 w-auto shrink-0" />
             <div className="border-l border-slate-200 pl-4">
               <div className="text-xs font-medium text-slate-500">
-                Yayasan Pendidikan Islam Ar Rohmah Malang · NPSN 70061534
+                Ar Rohmah Bogor IIBS · NPSN 70061534
               </div>
               <h1 className="mt-0.5 font-display text-lg font-bold text-slate-900 sm:text-xl">
                 Hasil Penilaian Sumatif Akhir Semester (PSAS)
