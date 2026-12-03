@@ -8,7 +8,7 @@ import { StudentPortal } from './components/StudentPortal';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { TeacherPinModal } from './components/TeacherPinModal';
 import { CLASS_VII_QUESTIONS, CLASS_VIII_QUESTIONS, DEFAULT_EXAM_CONFIGS } from './data/questions';
-import { auth, signInWithGoogle, signOutUser } from './firebase';
+import { auth, formatFirebaseAuthError, signInWithGoogle, signOutUser } from './firebase';
 import {
   resumeSessionFromFirestore,
   startExamSessionInFirestore,
@@ -40,6 +40,8 @@ export default function App() {
 
   const [startingExam, setStartingExam] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authSuggestNewTab, setAuthSuggestNewTab] = useState(false);
 
   const [activeSession, setActiveSession] = useState<ExamSession | null>(null);
   const [activeConfig, setActiveConfig] = useState<ExamConfig | null>(null);
@@ -54,6 +56,10 @@ export default function App() {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
+      if (user) {
+        setAuthError(null);
+        setAuthSuggestNewTab(false);
+      }
     });
     return () => unsubAuth();
   }, []);
@@ -110,15 +116,16 @@ export default function App() {
 
   const handleGoogleSignIn = useCallback(async (): Promise<User | null> => {
     setStartError(null);
+    setAuthError(null);
+    setAuthSuggestNewTab(false);
     setSigningIn(true);
     try {
       const user = await signInWithGoogle();
       return user;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setStartError('Gagal masuk dengan akun Google. Silakan coba lagi.');
-      }
+      const formatted = formatFirebaseAuthError(err);
+      setAuthError(formatted.message);
+      setAuthSuggestNewTab(formatted.suggestNewTab);
       return null;
     } finally {
       setSigningIn(false);
@@ -127,6 +134,8 @@ export default function App() {
 
   const handleGoogleSignOut = useCallback(async () => {
     window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+    setAuthError(null);
+    setAuthSuggestNewTab(false);
     await signOutUser();
   }, []);
 
@@ -256,6 +265,8 @@ export default function App() {
           firebaseUser={firebaseUser}
           authReady={authReady}
           signingIn={signingIn}
+          authError={authError}
+          authSuggestNewTab={authSuggestNewTab}
           onGoogleSignIn={async () => {
             await handleGoogleSignIn();
           }}
@@ -277,6 +288,8 @@ export default function App() {
       <TeacherPinModal
         open={teacherModalOpen}
         firebaseUser={firebaseUser}
+        authError={authError}
+        authSuggestNewTab={authSuggestNewTab}
         onGoogleSignIn={handleGoogleSignIn}
         onClose={() => setTeacherModalOpen(false)}
         onAuthenticated={(token) => {

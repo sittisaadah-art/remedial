@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { KeyRound, LogIn, ShieldAlert, X } from 'lucide-react';
+import { ExternalLink, KeyRound, LogIn, ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
 import { checkIsAdmin } from '../services/firestoreExam';
@@ -7,6 +7,8 @@ import { checkIsAdmin } from '../services/firestoreExam';
 interface TeacherPinModalProps {
   open: boolean;
   firebaseUser: User | null;
+  authError: string | null;
+  authSuggestNewTab: boolean;
   onGoogleSignIn: () => Promise<User | null>;
   onClose: () => void;
   onAuthenticated: (token: string) => void;
@@ -15,6 +17,8 @@ interface TeacherPinModalProps {
 export function TeacherPinModal({
   open,
   firebaseUser,
+  authError,
+  authSuggestNewTab,
   onGoogleSignIn,
   onClose,
   onAuthenticated,
@@ -31,8 +35,6 @@ export function TeacherPinModal({
     setSigningIn(true);
     try {
       await onGoogleSignIn();
-    } catch {
-      setError('Gagal masuk dengan akun Google.');
     } finally {
       setSigningIn(false);
     }
@@ -43,7 +45,6 @@ export function TeacherPinModal({
     setError(null);
     setLoading(true);
     try {
-      // Step 1: Server-side PIN verification (Guru123)
       const res = await fetch('/api/teacher/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -55,13 +56,11 @@ export function TeacherPinModal({
         return;
       }
 
-      // Step 2: Ensure verified Firebase admin account is signed in
       let activeUser = firebaseUser;
       if (!activeUser) {
         activeUser = await onGoogleSignIn();
       }
       if (!activeUser) {
-        setError('Silakan masuk dengan akun Google pengawas untuk membuka database Firebase.');
         return;
       }
 
@@ -81,6 +80,8 @@ export function TeacherPinModal({
       setLoading(false);
     }
   };
+
+  const displayError = error || authError;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
@@ -123,7 +124,7 @@ export function TeacherPinModal({
                 className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 shrink-0 disabled:opacity-50"
               >
                 <LogIn className="h-3 w-3 text-[#0B5584]" />
-                <span>{firebaseUser ? 'Ganti Akun' : 'Masuk Google'}</span>
+                <span>{signingIn ? 'Menghubungkan...' : firebaseUser ? 'Ganti Akun' : 'Masuk Google'}</span>
               </button>
             </div>
           </div>
@@ -144,13 +145,26 @@ export function TeacherPinModal({
             />
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 leading-relaxed"
-            >
-              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+          {displayError && (
+            <div className="space-y-2">
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 leading-relaxed"
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{displayError}</span>
+              </div>
+              {authSuggestNewTab && (
+                <a
+                  href={typeof window !== 'undefined' ? window.location.href : '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0B5584] px-3 py-2 text-xs font-semibold text-white hover:bg-[#09446a]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Buka di Tab Baru untuk Login</span>
+                </a>
+              )}
             </div>
           )}
 

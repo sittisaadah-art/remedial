@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Lock,
   LogIn,
   LogOut,
@@ -18,6 +19,8 @@ interface StudentPortalProps {
   firebaseUser: User | null;
   authReady: boolean;
   signingIn: boolean;
+  authError: string | null;
+  authSuggestNewTab: boolean;
   onGoogleSignIn: () => Promise<void>;
   onGoogleSignOut: () => Promise<void>;
   onStartExam: (payload: {
@@ -41,6 +44,8 @@ export function StudentPortal({
   firebaseUser,
   authReady,
   signingIn,
+  authError,
+  authSuggestNewTab,
   onGoogleSignIn,
   onGoogleSignOut,
   onStartExam,
@@ -62,6 +67,7 @@ export function StudentPortal({
 
   const activeConfig = configs?.[grade];
   const totalQ = questionCounts[grade] ?? 40;
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
   const handleGradeChange = (nextGrade: GradeLevel) => {
     setGrade(nextGrade);
@@ -237,6 +243,27 @@ export function StudentPortal({
                     <LogIn className="h-3.5 w-3.5 text-[#0B5584]" />
                     <span>{signingIn ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}</span>
                   </button>
+
+                  {authError && (
+                    <div
+                      role="alert"
+                      className="mt-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] leading-relaxed font-medium text-red-700"
+                    >
+                      {authError}
+                    </div>
+                  )}
+
+                  {(authSuggestNewTab || isInIframe) && authError && (
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0B5584] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#09446a]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Buka Halaman Ujian di Tab Baru untuk Login</span>
+                    </a>
+                  )}
                 </div>
               )}
 

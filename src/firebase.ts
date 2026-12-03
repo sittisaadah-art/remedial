@@ -84,9 +84,79 @@ async function testConnection() {
 
 void testConnection();
 
+export function formatFirebaseAuthError(error: unknown): {
+  code: string;
+  message: string;
+  suggestNewTab: boolean;
+} {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error);
+
+  if (code === 'auth/web-storage-unsupported' || rawMessage.includes('web-storage-unsupported')) {
+    return {
+      code: code || 'auth/web-storage-unsupported',
+      message:
+        'Browser memblokir cookie/penyimpanan pihak ketiga di dalam frame pratinjau (auth/web-storage-unsupported). Buka halaman ujian di tab baru atau izinkan cookie pihak ketiga lalu coba masuk kembali.',
+      suggestNewTab: true,
+    };
+  }
+  if (code === 'auth/popup-blocked' || rawMessage.includes('popup-blocked')) {
+    return {
+      code: code || 'auth/popup-blocked',
+      message:
+        'Jendela popup login diblokir oleh browser (auth/popup-blocked). Izinkan popup untuk situs ini atau buka halaman di tab baru.',
+      suggestNewTab: true,
+    };
+  }
+  if (code === 'auth/popup-closed-by-user' || rawMessage.includes('popup-closed-by-user')) {
+    return {
+      code: code || 'auth/popup-closed-by-user',
+      message:
+        'Dialog login Google tertutup sebelum proses selesai (auth/popup-closed-by-user). Jika tertutup otomatis di dalam pratinjau/iframe, klik "Buka di Tab Baru" di bawah lalu login kembali.',
+      suggestNewTab: true,
+    };
+  }
+  if (code === 'auth/cancelled-popup-request' || rawMessage.includes('cancelled-popup-request')) {
+    return {
+      code: code || 'auth/cancelled-popup-request',
+      message:
+        'Permintaan login sebelumnya dibatalkan. Silakan klik tombol Masuk dengan Google sekali saja.',
+      suggestNewTab: false,
+    };
+  }
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('unauthorized-domain')) {
+    return {
+      code: code || 'auth/unauthorized-domain',
+      message: `Domain saat ini (${window.location.hostname}) belum terdaftar di Authorized Domains Firebase (${code}).`,
+      suggestNewTab: false,
+    };
+  }
+  if (code === 'auth/network-request-failed' || rawMessage.includes('network-request-failed')) {
+    return {
+      code: code || 'auth/network-request-failed',
+      message: 'Koneksi jaringan ke layanan autentikasi Google gagal. Periksa internet Anda.',
+      suggestNewTab: false,
+    };
+  }
+
+  return {
+    code: code || 'auth/unknown',
+    message: `Gagal masuk dengan akun Google (${code || rawMessage}). Silakan coba lagi atau buka di tab baru.`,
+    suggestNewTab: true,
+  };
+}
+
 export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (error) {
+    console.error('Firebase Google Sign-In Error:', error);
+    throw error;
+  }
 }
 
 export async function signOutUser(): Promise<void> {
