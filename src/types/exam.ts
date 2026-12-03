@@ -99,13 +99,35 @@ export interface GradedQuestionResult {
   explanation: string;
 }
 
+export interface AnswerKeyItem {
+  correctAnswer: string | string[];
+  acceptedAnswers?: string[];
+  points: number;
+  explanation: string;
+  section: ExamSection;
+  type: QuestionType;
+}
+
+export interface ExamAnswerKeyBundle {
+  grade: GradeLevel;
+  items: Record<string, AnswerKeyItem>;
+  updatedAt?: unknown;
+}
+
 export interface ExamSession {
   id: string;
+  studentUid?: string;
+  studentEmail?: string;
   studentName: string;
   nis: string;
   className: string;
   grade: GradeLevel;
-  status: 'in_progress' | 'submitted' | 'terminated_violation';
+  status:
+    | 'in_progress'
+    | 'finalizing'
+    | 'terminated_finalizing'
+    | 'submitted'
+    | 'terminated_violation';
   questionOrder: string[];
   optionOrders: Record<string, ('A' | 'B' | 'C' | 'D')[]>;
   answers: Record<string, StudentAnswerValue>;
@@ -120,10 +142,12 @@ export interface ExamSession {
   violationCount: number;
   startedAt: string;
   lastActiveAt: string;
-  submittedAt: string | null;
+  submittedAt?: string | null;
   durationMinutes: number;
   timeRemainingSec: number;
   terminationReason?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface ExamResultPayload {

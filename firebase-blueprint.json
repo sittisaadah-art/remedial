@@ -1,0 +1,389 @@
+{
+  "entities": {
+    "ExamConfig": {
+      "title": "ExamConfig",
+      "description": "Configuration and automated exam rules for a grade level (VII or VIII).",
+      "type": "object",
+      "properties": {
+        "grade": {
+          "type": "string",
+          "enum": ["VII", "VIII"],
+          "description": "Grade level identifier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Exam duration in minutes (5-240)."
+        },
+        "kkm": {
+          "type": "number",
+          "description": "Passing threshold (0-100)."
+        },
+        "shuffleQuestions": {
+          "type": "boolean"
+        },
+        "shuffleOptions": {
+          "type": "boolean"
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "maxViolations": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "grade",
+        "title",
+        "subject",
+        "academicYear",
+        "durationMinutes",
+        "kkm",
+        "shuffleQuestions",
+        "shuffleOptions",
+        "isOpen",
+        "maxViolations",
+        "updatedAt"
+      ]
+    },
+    "ExamQuestionPublic": {
+      "title": "ExamQuestionPublic",
+      "description": "Student-safe question content without answer keys or explanations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["VII", "VIII"]
+        },
+        "number": {
+          "type": "number"
+        },
+        "section": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["single_choice", "multi_choice", "true_false", "short_answer"]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "subPrompt": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "table": {
+          "type": "object",
+          "description": "Optional tabular stimulus data."
+        },
+        "codeBlock": {
+          "type": "object",
+          "description": "Optional program code stimulus."
+        },
+        "extraNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "diagramId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "diagramCaption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "options": {
+          "type": "array"
+        },
+        "trueFalseLabels": {
+          "type": "array"
+        },
+        "points": {
+          "type": "number"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "grade",
+        "number",
+        "section",
+        "type",
+        "prompt",
+        "points",
+        "topic",
+        "updatedAt"
+      ]
+    },
+    "ExamAnswerKeyBundle": {
+      "title": "ExamAnswerKeyBundle",
+      "description": "Answer keys and explanations per grade, accessible to admins or students who completed that grade's exam.",
+      "type": "object",
+      "properties": {
+        "grade": {
+          "type": "string",
+          "enum": ["VII", "VIII"]
+        },
+        "items": {
+          "type": "object",
+          "description": "Map of questionId to { correctAnswer, acceptedAnswers, points, explanation, section, type }."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["grade", "items", "updatedAt"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Live and completed student exam session with answers, real-time progress, score, and integrity violation logs.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "className": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["VII", "VIII"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "in_progress",
+            "finalizing",
+            "terminated_finalizing",
+            "submitted",
+            "terminated_violation"
+          ]
+        },
+        "questionOrder": {
+          "type": "array"
+        },
+        "optionOrders": {
+          "type": "object"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "currentQuestionIndex": {
+          "type": "number"
+        },
+        "answeredCount": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "kkm": {
+          "type": "number"
+        },
+        "violations": {
+          "type": "array"
+        },
+        "violationCount": {
+          "type": "number"
+        },
+        "terminationReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "timeRemainingSec": {
+          "type": "number"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentUid",
+        "studentName",
+        "nis",
+        "className",
+        "grade",
+        "status",
+        "questionOrder",
+        "optionOrders",
+        "answers",
+        "currentQuestionIndex",
+        "answeredCount",
+        "totalQuestions",
+        "score",
+        "maxScore",
+        "passed",
+        "kkm",
+        "violations",
+        "violationCount",
+        "durationMinutes",
+        "timeRemainingSec",
+        "startedAt",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamCompletion": {
+      "title": "ExamCompletion",
+      "description": "Atomically written completion marker authorizing a student to fetch answer keys for pembahasan after exam submission.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["VII", "VIII"]
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grade", "sessionId", "completedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized teacher/admin UIDs managed by the bootstrapped administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/exam_configs/{grade}": {
+      "schema": { "$ref": "#/entities/ExamConfig" },
+      "description": "Exam rules and configuration per grade (VII, VIII)."
+    },
+    "/exam_questions_public/{questionId}": {
+      "schema": { "$ref": "#/entities/ExamQuestionPublic" },
+      "description": "Public student-safe question items without answers."
+    },
+    "/exam_answer_keys/{grade}": {
+      "schema": { "$ref": "#/entities/ExamAnswerKeyBundle" },
+      "description": "Protected answer keys and explanations per grade."
+    },
+    "/exam_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Real-time student exam attempts, progress, scores, and integrity violations."
+    },
+    "/exam_completions/{completionId}": {
+      "schema": { "$ref": "#/entities/ExamCompletion" },
+      "description": "Completion receipts keyed as {uid}_{grade} unlocking answer explanations after submission."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Additional teacher/admin UIDs granted access by the primary admin."
+    }
+  }
+}

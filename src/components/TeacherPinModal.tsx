@@ -1,24 +1,49 @@
-import { KeyRound, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { KeyRound, LogIn, ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
+import { PRIMARY_ADMIN_EMAIL } from '../firebase';
+import { checkIsAdmin } from '../services/firestoreExam';
 
 interface TeacherPinModalProps {
   open: boolean;
+  firebaseUser: User | null;
+  onGoogleSignIn: () => Promise<User | null>;
   onClose: () => void;
   onAuthenticated: (token: string) => void;
 }
 
-export function TeacherPinModal({ open, onClose, onAuthenticated }: TeacherPinModalProps) {
+export function TeacherPinModal({
+  open,
+  firebaseUser,
+  onGoogleSignIn,
+  onClose,
+  onAuthenticated,
+}: TeacherPinModalProps) {
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const handleGoogleSwitch = async () => {
+    setError(null);
+    setSigningIn(true);
+    try {
+      await onGoogleSignIn();
+    } catch {
+      setError('Gagal masuk dengan akun Google.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
+      // Step 1: Server-side PIN verification (Guru123)
       const res = await fetch('/api/teacher/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -29,10 +54,29 @@ export function TeacherPinModal({ open, onClose, onAuthenticated }: TeacherPinMo
         setError(data.error || 'PIN tidak valid.');
         return;
       }
+
+      // Step 2: Ensure verified Firebase admin account is signed in
+      let activeUser = firebaseUser;
+      if (!activeUser) {
+        activeUser = await onGoogleSignIn();
+      }
+      if (!activeUser) {
+        setError('Silakan masuk dengan akun Google pengawas untuk membuka database Firebase.');
+        return;
+      }
+
+      const isAdmin = await checkIsAdmin(activeUser.uid, activeUser.email);
+      if (!isAdmin) {
+        setError(
+          `Akun Google (${activeUser.email}) belum terdaftar sebagai pengawas di Firebase. Gunakan akun ${PRIMARY_ADMIN_EMAIL} atau tambahkan UID (${activeUser.uid}) oleh admin utama.`
+        );
+        return;
+      }
+
       setPin('');
       onAuthenticated(data.token);
     } catch {
-      setError('Gagal menghubungi server. Periksa koneksi Anda.');
+      setError('Gagal memverifikasi akses dashboard guru. Periksa koneksi Anda.');
     } finally {
       setLoading(false);
     }
@@ -40,7 +84,7 @@ export function TeacherPinModal({ open, onClose, onAuthenticated }: TeacherPinMo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-[#0B5584]">
@@ -64,6 +108,26 @@ export function TeacherPinModal({ open, onClose, onAuthenticated }: TeacherPinMo
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold text-slate-700">Akun Google Pengawas</div>
+                <div className="truncate text-slate-500">
+                  {firebaseUser ? firebaseUser.email : 'Belum masuk'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleGoogleSwitch()}
+                disabled={signingIn}
+                className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 shrink-0 disabled:opacity-50"
+              >
+                <LogIn className="h-3 w-3 text-[#0B5584]" />
+                <span>{firebaseUser ? 'Ganti Akun' : 'Masuk Google'}</span>
+              </button>
+            </div>
+          </div>
+
           <div>
             <label htmlFor="teacher-pin-input" className="mb-1.5 block text-xs font-semibold text-slate-700">
               Masukkan PIN Guru
@@ -83,9 +147,10 @@ export function TeacherPinModal({ open, onClose, onAuthenticated }: TeacherPinMo
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 leading-relaxed"
             >
-              {error}
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 

@@ -10,6 +10,13 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  buildResultPayloadForStudentSession,
+  finalizeExamSessionInFirestore,
+  recordExamViolationInFirestore,
+  subscribeStudentSessionDoc,
+  updateExamProgressInFirestore,
+} from '../services/firestoreExam';
 import type {
   ExamConfig,
   ExamResultPayload,
@@ -46,6 +53,17 @@ function formatDuration(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
+function countAnswered(
+  questions: StudentQuestion[],
+  ansMap: Record<string, StudentAnswerValue>
+): number {
+  return questions.filter((q) => {
+    const a = ansMap[q.id];
+    if (Array.isArray(a)) return a.length > 0;
+    return typeof a === 'string' && a.trim() !== '';
+  }).length;
+}
+
 export function ExamArena({
   initialSession,
   config,
@@ -77,17 +95,22 @@ export function ExamArena({
   const warningOpenRef = useRef<boolean>(false);
   const finishedRef = useRef<boolean>(false);
   const timeLeftRef = useRef<number>(timeLeft);
+  const answersRef = useRef<Record<string, StudentAnswerValue>>(answers);
+  const currentIdxRef = useRef<number>(currentIdx);
+  const sessionRef = useRef<ExamSession>(session);
+  const debounceTimerRef = useRef<number | null>(null);
+
   timeLeftRef.current = timeLeft;
+  answersRef.current = answers;
+  currentIdxRef.current = currentIdx;
+  sessionRef.current = session;
 
   const currentQuestion = questions[currentIdx];
 
-  const answeredCount = useMemo(() => {
-    return questions.filter((q) => {
-      const a = answers[q.id];
-      if (Array.isArray(a)) return a.length > 0;
-      return typeof a === 'string' && a.trim() !== '';
-    }).length;
-  }, [questions, answers]);
+  const answeredCount = useMemo(
+    () => countAnswered(questions, answers),
+    [questions, answers]
+  );
 
   const requestFullscreenSafe = useCallback(async () => {
     try {
@@ -112,24 +135,47 @@ export function ExamArena({
     }
   }, []);
 
+  const flushProgressToFirestore = useCallback(
+    async (
+      nextAnswers: Record<string, StudentAnswerValue>,
+      nextIdx: number
+    ) => {
+      if (finishedRef.current) return;
+      await updateExamProgressInFirestore(sessionRef.current.id, {
+        answers: nextAnswers,
+        currentQuestionIndex: nextIdx,
+        answeredCount: countAnswered(questions, nextAnswers),
+        timeRemainingSec: timeLeftRef.current,
+      });
+    },
+    [questions]
+  );
+
   const submitExamNow = useCallback(async () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     setSubmitting(true);
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
     try {
-      const res = await fetch(`/api/exam/session/${session.id}/submit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ timeRemainingSec: timeLeftRef.current }),
+      const payload = await finalizeExamSessionInFirestore({
+        session: sessionRef.current,
+        questions,
+        answers: answersRef.current,
+        timeRemainingSec: timeLeftRef.current,
+        terminatedByViolation: false,
       });
-      const payload = (await res.json()) as ExamResultPayload;
       await exitFullscreenSafe();
       onFinished(payload);
-    } catch {
+    } catch (err) {
       finishedRef.current = false;
       setSubmitting(false);
+      throw err;
     }
-  }, [exitFullscreenSafe, onFinished, session.id]);
+  }, [exitFullscreenSafe, onFinished, questions]);
 
   const recordViolation = useCallback(
     async (type: ViolationLog['type'], message: string) => {
@@ -138,83 +184,59 @@ export function ExamArena({
       if (now - lastViolationAtRef.current < 1600) return;
       lastViolationAtRef.current = now;
 
-      try {
-        const res = await fetch(`/api/exam/session/${session.id}/violation`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type,
-            message,
-            timeRemainingSec: timeLeftRef.current,
-          }),
-        });
-        const data = (await res.json()) as {
-          session: ExamSession;
-          terminated: boolean;
-          violation?: ViolationLog;
-          result?: ExamResultPayload;
-        };
+      const data = await recordExamViolationInFirestore({
+        session: sessionRef.current,
+        questions,
+        answers: answersRef.current,
+        config,
+        type,
+        message,
+        timeRemainingSec: timeLeftRef.current,
+      });
 
-        if (data.session) {
-          setSession(data.session);
-        }
+      if (data.session) {
+        setSession(data.session);
+      }
 
-        if (data.terminated && data.result) {
-          finishedRef.current = true;
-          await exitFullscreenSafe();
-          onFinished(data.result);
-          return;
-        }
+      if (data.terminated && data.result) {
+        finishedRef.current = true;
+        await exitFullscreenSafe();
+        onFinished(data.result);
+        return;
+      }
 
-        if (data.violation) {
-          warningOpenRef.current = true;
-          setWarningModal(data.violation);
-        }
-      } catch {
-        // Ignore transient network errors during violation post
+      if (data.violation) {
+        warningOpenRef.current = true;
+        setWarningModal(data.violation);
       }
     },
-    [exitFullscreenSafe, onFinished, session.id]
+    [config, exitFullscreenSafe, onFinished, questions]
   );
 
-  // Sync WebSocket for teacher remote force-submit
+  // Real-time Firestore listener for teacher remote force-submit
   useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'student:subscribe', sessionId: session.id }));
-    };
-
-    ws.onmessage = async (event) => {
-      try {
-        const msg = JSON.parse(event.data) as {
-          type?: string;
-          result?: ExamResultPayload;
-        };
-        if (msg.type === 'session:force_ended' && msg.result && !finishedRef.current) {
-          finishedRef.current = true;
-          await exitFullscreenSafe();
-          onFinished(msg.result);
-        }
-      } catch {
-        // Ignore parse errors
+    const unsub = subscribeStudentSessionDoc(initialSession.id, (remoteSession) => {
+      if (
+        !finishedRef.current &&
+        (remoteSession.status === 'submitted' ||
+          remoteSession.status === 'terminated_violation')
+      ) {
+        finishedRef.current = true;
+        void buildResultPayloadForStudentSession(remoteSession, questions)
+          .then(async (payload) => {
+            await exitFullscreenSafe();
+            onFinished(payload);
+          })
+          .catch(() => {
+            finishedRef.current = false;
+          });
       }
-    };
+    });
 
-    const pingId = window.setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'ping' }));
-      }
-    }, 20000);
+    return () => unsub();
+  }, [exitFullscreenSafe, initialSession.id, onFinished, questions]);
 
-    return () => {
-      window.clearInterval(pingId);
-      ws.close();
-    };
-  }, [exitFullscreenSafe, onFinished, session.id]);
-
-  // Countdown timer & periodic progress sync
+  // Countdown timer
   useEffect(() => {
     const timer = window.setInterval(() => {
       setTimeLeft((prev) => {
@@ -230,22 +252,15 @@ export function ExamArena({
     return () => window.clearInterval(timer);
   }, [submitExamNow]);
 
-  // Periodic heartbeat every 15s to sync remaining time
+  // Periodic heartbeat every 15s to sync remaining time to Firestore
   useEffect(() => {
     const heartbeat = window.setInterval(() => {
       if (finishedRef.current) return;
-      void fetch(`/api/exam/session/${session.id}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentQuestionIndex: currentIdx,
-          timeRemainingSec: timeLeftRef.current,
-        }),
-      }).catch(() => undefined);
+      void flushProgressToFirestore(answersRef.current, currentIdxRef.current);
     }, 15000);
 
     return () => window.clearInterval(heartbeat);
-  }, [currentIdx, session.id]);
+  }, [flushProgressToFirestore]);
 
   // Anti-copy, Tab Lock, Window Blur, and Fullscreen Monitoring
   useEffect(() => {
@@ -296,7 +311,6 @@ export function ExamArena({
       const isPrintScreen = e.key === 'PrintScreen';
 
       if ((isCtrlOrMeta && blockedCtrlKeys.includes(key)) || isDevTools || isPrintScreen) {
-        // Allow Ctrl+A inside short_answer text input only? Better to keep strict anti-copy
         if (
           isCtrlOrMeta &&
           key === 'a' &&
@@ -332,36 +346,44 @@ export function ExamArena({
   }, [recordViolation]);
 
   const persistAnswer = useCallback(
-    (questionId: string, nextAnswer: StudentAnswerValue, nextIndex = currentIdx) => {
-      setAnswers((prev) => ({ ...prev, [questionId]: nextAnswer }));
-      void fetch(`/api/exam/session/${session.id}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionId,
-          answer: nextAnswer,
-          currentQuestionIndex: nextIndex,
-          timeRemainingSec: timeLeftRef.current,
-        }),
-      }).catch(() => undefined);
+    (
+      questionId: string,
+      nextAnswer: StudentAnswerValue,
+      debounceMs = 0,
+      nextIndex = currentIdxRef.current
+    ) => {
+      const nextAnswers = { ...answersRef.current, [questionId]: nextAnswer };
+      answersRef.current = nextAnswers;
+      setAnswers(nextAnswers);
+
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+
+      if (debounceMs > 0) {
+        debounceTimerRef.current = window.setTimeout(() => {
+          void flushProgressToFirestore(answersRef.current, currentIdxRef.current);
+        }, debounceMs);
+      } else {
+        void flushProgressToFirestore(nextAnswers, nextIndex);
+      }
     },
-    [currentIdx, session.id]
+    [flushProgressToFirestore]
   );
 
   const goToQuestion = useCallback(
     (nextIndex: number) => {
       if (nextIndex < 0 || nextIndex >= questions.length) return;
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      currentIdxRef.current = nextIndex;
       setCurrentIdx(nextIndex);
-      void fetch(`/api/exam/session/${session.id}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentQuestionIndex: nextIndex,
-          timeRemainingSec: timeLeftRef.current,
-        }),
-      }).catch(() => undefined);
+      void flushProgressToFirestore(answersRef.current, nextIndex);
     },
-    [questions.length, session.id]
+    [flushProgressToFirestore, questions.length]
   );
 
   const toggleMultiOption = (questionId: string, optKey: 'A' | 'B' | 'C' | 'D') => {
@@ -372,12 +394,11 @@ export function ExamArena({
     if (existing.includes(optKey)) {
       updated = existing.filter((k) => k !== optKey);
     } else if (existing.length >= 2) {
-      // Replace the oldest selection so user stays cleanly at 2 selections
       updated = [existing[1], optKey];
     } else {
       updated = [...existing, optKey];
     }
-    persistAnswer(questionId, updated);
+    persistAnswer(questionId, updated, 0);
   };
 
   const handleCloseWarningAndReturnFullscreen = async () => {
@@ -534,7 +555,7 @@ export function ExamArena({
                         <button
                           key={opt.key}
                           type="button"
-                          onClick={() => persistAnswer(currentQuestion.id, opt.key)}
+                          onClick={() => persistAnswer(currentQuestion.id, opt.key, 0)}
                           className={`flex w-full items-start gap-3.5 rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                             selected
                               ? 'border-[#0B5584] bg-sky-50/70 text-slate-900'
@@ -612,7 +633,7 @@ export function ExamArena({
                         <button
                           key={label}
                           type="button"
-                          onClick={() => persistAnswer(currentQuestion.id, label)}
+                          onClick={() => persistAnswer(currentQuestion.id, label, 0)}
                           className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-3.5 text-sm font-semibold transition-colors ${
                             selected
                               ? 'border-[#0B5584] bg-sky-50 text-[#0B5584]'
@@ -647,7 +668,7 @@ export function ExamArena({
                           ? (answers[currentQuestion.id] as string)
                           : ''
                       }
-                      onChange={(e) => persistAnswer(currentQuestion.id, e.target.value)}
+                      onChange={(e) => persistAnswer(currentQuestion.id, e.target.value, 350)}
                       placeholder="Ketik jawaban Anda di sini..."
                       className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-[#0B5584] focus:outline-none focus:ring-2 focus:ring-[#0B5584]/20"
                     />
@@ -772,7 +793,7 @@ export function ExamArena({
         </aside>
       </div>
 
-      {/* Mandatory Fullscreen Gate Overlay (before first fullscreen entry if browser blocked auto-trigger) */}
+      {/* Mandatory Fullscreen Gate Overlay */}
       {!isFullscreen && !fullscreenBlocked && !hasEnteredFullscreenRef.current && !warningModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xl">

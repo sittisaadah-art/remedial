@@ -1,3 +1,4 @@
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ExamArena } from './components/ExamArena';
@@ -6,6 +7,13 @@ import { SchoolLogo } from './components/SchoolLogo';
 import { StudentPortal } from './components/StudentPortal';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { TeacherPinModal } from './components/TeacherPinModal';
+import { CLASS_VII_QUESTIONS, CLASS_VIII_QUESTIONS, DEFAULT_EXAM_CONFIGS } from './data/questions';
+import { auth, signInWithGoogle, signOutUser } from './firebase';
+import {
+  resumeSessionFromFirestore,
+  startExamSessionInFirestore,
+  subscribePublicConfigsAndCounts,
+} from './services/firestoreExam';
 import type {
   ExamConfig,
   ExamResultPayload,
@@ -20,10 +28,14 @@ const ACTIVE_SESSION_KEY = 'psas_active_session_id';
 
 export default function App() {
   const [view, setView] = useState<AppView>('portal');
-  const [configs, setConfigs] = useState<Record<GradeLevel, ExamConfig> | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [configs, setConfigs] = useState<Record<GradeLevel, ExamConfig>>(DEFAULT_EXAM_CONFIGS);
   const [questionCounts, setQuestionCounts] = useState<Record<GradeLevel, number>>({
-    VII: 40,
-    VIII: 40,
+    VII: CLASS_VII_QUESTIONS.length,
+    VIII: CLASS_VIII_QUESTIONS.length,
   });
 
   const [startingExam, setStartingExam] = useState(false);
@@ -34,62 +46,88 @@ export default function App() {
   const [activeQuestions, setActiveQuestions] = useState<StudentQuestion[]>([]);
   const [examResult, setExamResult] = useState<ExamResultPayload | null>(null);
 
-  // Teacher auth state kept strictly in memory
+  // Teacher PIN auth state kept strictly in memory
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
   const [teacherToken, setTeacherToken] = useState<string | null>(null);
 
-  const fetchConfigs = useCallback(async () => {
-    try {
-      const res = await fetch('/api/exam/configs');
-      if (res.ok) {
-        const data = (await res.json()) as {
-          configs: Record<GradeLevel, ExamConfig>;
-          questionCounts: Record<GradeLevel, number>;
-        };
-        setConfigs(data.configs);
-        setQuestionCounts(data.questionCounts);
-      }
-    } catch {
-      // Ignore transient error
-    }
+  useEffect(() => {
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return () => unsubAuth();
   }, []);
 
+  // Subscribe to Firestore exam configs & public question counts only when authenticated
   useEffect(() => {
-    void fetchConfigs();
-  }, [fetchConfigs]);
+    if (!authReady || !firebaseUser) {
+      setConfigs(DEFAULT_EXAM_CONFIGS);
+      setQuestionCounts({
+        VII: CLASS_VII_QUESTIONS.length,
+        VIII: CLASS_VIII_QUESTIONS.length,
+      });
+      return;
+    }
 
-  // Resume active student session if browser refreshed mid-exam
+    const unsub = subscribePublicConfigsAndCounts(({ configs: nextConfigs, questionCounts: nextCounts }) => {
+      setConfigs(nextConfigs);
+      setQuestionCounts(nextCounts);
+    });
+
+    return () => unsub();
+  }, [authReady, firebaseUser]);
+
+  // Resume active student session from Firestore if browser refreshed mid-exam
   useEffect(() => {
+    if (!authReady || !firebaseUser) return;
     const savedId = window.sessionStorage.getItem(ACTIVE_SESSION_KEY);
     if (!savedId) return;
 
-    void fetch(`/api/exam/session/${savedId}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            session: ExamSession;
-            config: ExamConfig;
-            questions?: StudentQuestion[];
-            result?: ExamResultPayload;
-          } | null
-        ) => {
-          if (!data) {
-            window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
-            return;
-          }
-          if (data.session.status === 'in_progress' && data.questions) {
-            setActiveSession(data.session);
-            setActiveConfig(data.config);
-            setActiveQuestions(data.questions);
-            setView('exam');
-          } else if (data.result) {
-            setExamResult(data.result);
-            setView('result');
-          }
+    void resumeSessionFromFirestore(savedId)
+      .then((data) => {
+        if (!data) {
+          window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+          return;
         }
-      )
-      .catch(() => undefined);
+        if (data.session.studentUid && data.session.studentUid !== firebaseUser.uid) {
+          window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+          return;
+        }
+        if (data.session.status === 'in_progress' && data.questions) {
+          setActiveSession(data.session);
+          setActiveConfig(data.config);
+          setActiveQuestions(data.questions);
+          setView('exam');
+        } else if (data.result) {
+          setExamResult(data.result);
+          setView('result');
+        }
+      })
+      .catch(() => {
+        window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+      });
+  }, [authReady, firebaseUser]);
+
+  const handleGoogleSignIn = useCallback(async (): Promise<User | null> => {
+    setStartError(null);
+    setSigningIn(true);
+    try {
+      const user = await signInWithGoogle();
+      return user;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.';
+      if (!msg.includes('popup-closed-by-user')) {
+        setStartError('Gagal masuk dengan akun Google. Silakan coba lagi.');
+      }
+      return null;
+    } finally {
+      setSigningIn(false);
+    }
+  }, []);
+
+  const handleGoogleSignOut = useCallback(async () => {
+    window.sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+    await signOutUser();
   }, []);
 
   const handleStartExam = async (payload: {
@@ -111,30 +149,16 @@ export default function App() {
     }
 
     try {
-      const res = await fetch('/api/exam/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        session?: ExamSession;
-        config?: ExamConfig;
-        questions?: StudentQuestion[];
-      };
-
-      if (!res.ok || !data.session || !data.config || !data.questions) {
-        setStartError(data.error || 'Tidak dapat memulai sesi ujian.');
-        return;
-      }
-
+      const data = await startExamSessionInFirestore(payload);
       window.sessionStorage.setItem(ACTIVE_SESSION_KEY, data.session.id);
       setActiveSession(data.session);
       setActiveConfig(data.config);
       setActiveQuestions(data.questions);
       setView('exam');
-    } catch {
-      setStartError('Gagal terhubung ke server ujian. Silakan coba kembali.');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal terhubung ke database Firebase. Silakan coba kembali.';
+      setStartError(msg);
     } finally {
       setStartingExam(false);
     }
@@ -151,7 +175,6 @@ export default function App() {
     setExamResult(null);
     setActiveSession(null);
     setView('portal');
-    void fetchConfigs();
   };
 
   const handleTeacherLogout = () => {
@@ -163,10 +186,8 @@ export default function App() {
     }
     setTeacherToken(null);
     setView('portal');
-    void fetchConfigs();
   };
 
-  // During active exam, ExamArena renders its own dedicated locked header with top-left logo
   if (view === 'exam' && activeSession && activeConfig) {
     return (
       <ExamArena
@@ -232,6 +253,13 @@ export default function App() {
         <StudentPortal
           configs={configs}
           questionCounts={questionCounts}
+          firebaseUser={firebaseUser}
+          authReady={authReady}
+          signingIn={signingIn}
+          onGoogleSignIn={async () => {
+            await handleGoogleSignIn();
+          }}
+          onGoogleSignOut={handleGoogleSignOut}
           onStartExam={handleStartExam}
           loading={startingExam}
           error={startError}
@@ -243,11 +271,13 @@ export default function App() {
       )}
 
       {view === 'teacher' && teacherToken && (
-        <TeacherDashboard token={teacherToken} onLogout={handleTeacherLogout} />
+        <TeacherDashboard onLogout={handleTeacherLogout} />
       )}
 
       <TeacherPinModal
         open={teacherModalOpen}
+        firebaseUser={firebaseUser}
+        onGoogleSignIn={handleGoogleSignIn}
         onClose={() => setTeacherModalOpen(false)}
         onAuthenticated={(token) => {
           setTeacherToken(token);

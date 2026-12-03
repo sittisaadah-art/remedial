@@ -11,12 +11,28 @@ import {
   Radio,
   RotateCcw,
   Search,
+  ShieldPlus,
   StopCircle,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CLASS_VII_QUESTIONS, CLASS_VIII_QUESTIONS, DEFAULT_EXAM_CONFIGS } from '../data/questions';
+import { auth, PRIMARY_ADMIN_EMAIL } from '../firebase';
+import {
+  addAdminUserInFirestore,
+  deleteQuestionInFirestore,
+  deleteSessionInFirestore,
+  ensureFirestoreSeeded,
+  forceSubmitSessionInFirestore,
+  removeAdminUserInFirestore,
+  resetGradeQuestionsInFirestore,
+  saveQuestionInFirestore,
+  subscribeTeacherDashboardData,
+  updateExamConfigInFirestore,
+  type AdminUserRecord,
+} from '../services/firestoreExam';
 import type {
   ExamConfig,
   ExamQuestion,
@@ -25,12 +41,11 @@ import type {
   ExamSession,
   GradeLevel,
   QuestionType,
-  ViolationLog,
 } from '../types/exam';
+import { evaluateExamSession } from '../utils/grading';
 import { ExamResult } from './ExamResult';
 
 interface TeacherDashboardProps {
-  token: string;
   onLogout: () => void;
 }
 
@@ -43,16 +58,17 @@ function formatTimeSec(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
+export function TeacherDashboard({ onLogout }: TeacherDashboardProps) {
   const [activeTab, setActiveTab] = useState<DashboardTab>('live');
   const [loading, setLoading] = useState(true);
-  const [wsConnected, setWsConnected] = useState(false);
-  const [configs, setConfigs] = useState<Record<GradeLevel, ExamConfig> | null>(null);
+  const [firestoreConnected, setFirestoreConnected] = useState(false);
+  const [configs, setConfigs] = useState<Record<GradeLevel, ExamConfig>>(DEFAULT_EXAM_CONFIGS);
   const [questions, setQuestions] = useState<Record<GradeLevel, ExamQuestion[]>>({
-    VII: [],
-    VIII: [],
+    VII: CLASS_VII_QUESTIONS,
+    VIII: CLASS_VIII_QUESTIONS,
   });
-  const [sessions, setSessions] = useState<ExamSession[]>([]);
+  const [rawSessions, setRawSessions] = useState<ExamSession[]>([]);
+  const [admins, setAdmins] = useState<AdminUserRecord[]>([]);
   const [liveAlert, setLiveAlert] = useState<string | null>(null);
 
   // Live Monitor Filters
@@ -61,6 +77,12 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
   const [statusFilter, setStatusFilter] = useState<'ALL' | ExamSession['status']>('ALL');
   const [inspectingResult, setInspectingResult] = useState<ExamResultPayload | null>(null);
   const [inspectingViolations, setInspectingViolations] = useState<ExamSession | null>(null);
+
+  // Admin Management Modal
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [newAdminUid, setNewAdminUid] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
 
   // Question Management State
   const [manageGrade, setManageGrade] = useState<GradeLevel>('VII');
@@ -71,112 +93,79 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
   const [editingQuestion, setEditingQuestion] = useState<Partial<ExamQuestion> | null>(null);
   const [isNewQuestion, setIsNewQuestion] = useState(false);
 
-  const authHeaders = useMemo(
-    () => ({
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    }),
-    [token]
-  );
-
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/teacher/overview', { headers: authHeaders });
-      if (res.status === 401) {
-        onLogout();
-        return;
-      }
-      const data = (await res.json()) as {
-        configs: Record<GradeLevel, ExamConfig>;
-        questions: Record<GradeLevel, ExamQuestion[]>;
-        sessions: ExamSession[];
-      };
-      setConfigs(data.configs);
-      setQuestions(data.questions);
-      setSessions(data.sessions);
-    } finally {
-      setLoading(false);
-    }
-  }, [authHeaders, onLogout]);
+  const prevViolationsMapRef = useRef<Map<string, number>>(new Map());
+  const firstSessionLoadRef = useRef<boolean>(true);
 
   useEffect(() => {
-    void loadOverview();
-  }, [loadOverview]);
+    let unsub: (() => void) | undefined;
+    let active = true;
 
-  // Real-time WebSocket stream
-  useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    void ensureFirestoreSeeded()
+      .then(() => {
+        if (!active) return;
+        unsub = subscribeTeacherDashboardData({
+          onConfigs: (nextConfigs) => {
+            setConfigs(nextConfigs);
+          },
+          onQuestions: (nextQuestions) => {
+            setQuestions(nextQuestions);
+          },
+          onSessions: (nextSessions) => {
+            setFirestoreConnected(true);
+            setLoading(false);
 
-    ws.onopen = () => {
-      setWsConnected(true);
-      ws.send(JSON.stringify({ type: 'teacher:subscribe', token }));
-    };
+            // Detect real-time violation increases across snapshots
+            if (!firstSessionLoadRef.current) {
+              for (const s of nextSessions) {
+                const prevCount = prevViolationsMapRef.current.get(s.id) ?? 0;
+                if (s.violationCount > prevCount && s.violations.length > 0) {
+                  const latestViolation = s.violations[s.violations.length - 1];
+                  setLiveAlert(
+                    `${s.studentName} (${s.className}): Pelanggaran ${latestViolation.count}/3 — ${latestViolation.message}`
+                  );
+                  window.setTimeout(() => setLiveAlert(null), 5000);
+                }
+              }
+            }
+            firstSessionLoadRef.current = false;
 
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data) as {
-          type?: string;
-          sessions?: ExamSession[];
-          session?: ExamSession;
-          configs?: Record<GradeLevel, ExamConfig>;
-          violation?: ViolationLog;
-          sessionId?: string;
-        };
-
-        if (msg.type === 'teacher:init') {
-          if (msg.sessions) setSessions(msg.sessions);
-          if (msg.configs) setConfigs(msg.configs);
-          return;
-        }
-
-        if (msg.type === 'teacher:session_update' && msg.session) {
-          const updated = msg.session;
-          setSessions((prev) => {
-            const idx = prev.findIndex((s) => s.id === updated.id);
-            if (idx === -1) return [updated, ...prev];
-            const next = [...prev];
-            next[idx] = updated;
-            return next;
-          });
-          return;
-        }
-
-        if (msg.type === 'teacher:violation' && msg.session && msg.violation) {
-          setLiveAlert(
-            `${msg.session.studentName} (${msg.session.className}): Pelanggaran ${msg.violation.count}/3 — ${msg.violation.message}`
-          );
-          window.setTimeout(() => setLiveAlert(null), 5000);
-          return;
-        }
-
-        if (msg.type === 'teacher:config_update' && msg.configs) {
-          setConfigs(msg.configs);
-          return;
-        }
-
-        if (msg.type === 'teacher:session_deleted' && msg.sessionId) {
-          setSessions((prev) => prev.filter((s) => s.id !== msg.sessionId));
-        }
-      } catch {
-        // Ignore malformed message
-      }
-    };
-
-    ws.onclose = () => setWsConnected(false);
-
-    const pingId = window.setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'ping' }));
-      }
-    }, 20000);
+            const nextMap = new Map<string, number>();
+            for (const s of nextSessions) {
+              nextMap.set(s.id, s.violationCount);
+            }
+            prevViolationsMapRef.current = nextMap;
+            setRawSessions(nextSessions);
+          },
+          onAdmins: (nextAdmins) => {
+            setAdmins(nextAdmins);
+          },
+        });
+      })
+      .catch(() => {
+        setLoading(false);
+      });
 
     return () => {
-      window.clearInterval(pingId);
-      ws.close();
+      active = false;
+      if (unsub) unsub();
     };
-  }, [token]);
+  }, []);
+
+  // Real-time score calculation for live in-progress sessions
+  const sessions = useMemo(() => {
+    return rawSessions.map((s) => {
+      if (s.status !== 'in_progress') return s;
+      const gradeQs = questions[s.grade];
+      if (!gradeQs || gradeQs.length === 0) return s;
+      const evalRes = evaluateExamSession(s, gradeQs);
+      return {
+        ...s,
+        score: evalRes.score,
+        passed: evalRes.passed,
+        answeredCount: evalRes.answeredCount,
+      };
+    });
+  }, [rawSessions, questions]);
 
   const filteredSessions = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -209,94 +198,75 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
     return { total, active, finished, terminated, withViolations, avgScore, passedCount };
   }, [sessions]);
 
-  const handleForceSubmit = async (sessionId: string) => {
-    await fetch(`/api/teacher/session/${sessionId}/force-submit`, {
-      method: 'POST',
-      headers: authHeaders,
-    });
+  const handleForceSubmit = async (session: ExamSession) => {
+    await forceSubmitSessionInFirestore(session, questions[session.grade] ?? []);
   };
 
   const handleDeleteSession = async (sessionId: string) => {
-    await fetch(`/api/teacher/session/${sessionId}`, {
-      method: 'DELETE',
-      headers: authHeaders,
-    });
+    await deleteSessionInFirestore(sessionId);
   };
 
-  const handleInspectStudent = async (sessionId: string) => {
-    const res = await fetch(`/api/teacher/session/${sessionId}/result`, {
-      headers: authHeaders,
+  const handleInspectStudent = (session: ExamSession) => {
+    const gradeQs = questions[session.grade] ?? [];
+    const evalRes = evaluateExamSession(session, gradeQs);
+    setInspectingResult({
+      session: {
+        ...session,
+        score: evalRes.score,
+        maxScore: evalRes.maxScore,
+        passed: evalRes.passed,
+        answeredCount: evalRes.answeredCount,
+      },
+      breakdown: evalRes.breakdown,
+      items: evalRes.items,
     });
-    if (res.ok) {
-      const payload = (await res.json()) as ExamResultPayload;
-      setInspectingResult(payload);
-    }
   };
 
   const handleSaveConfig = async (grade: GradeLevel, patch: Partial<ExamConfig>) => {
     setSavingConfig(true);
     setConfigFeedback(null);
     try {
-      const res = await fetch(`/api/teacher/config/${grade}`, {
-        method: 'PUT',
-        headers: authHeaders,
-        body: JSON.stringify(patch),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { config: ExamConfig };
-        setConfigs((prev) => (prev ? { ...prev, [grade]: data.config } : prev));
-        setConfigFeedback(`Pengaturan ujian Kelas ${grade} berhasil diperbarui.`);
-        window.setTimeout(() => setConfigFeedback(null), 3000);
-      }
+      await updateExamConfigInFirestore(grade, configs[grade], patch);
+      setConfigFeedback(`Pengaturan ujian Kelas ${grade} tersimpan ke Firebase.`);
+      window.setTimeout(() => setConfigFeedback(null), 3000);
     } finally {
       setSavingConfig(false);
     }
   };
 
   const handleResetBank = async (grade: GradeLevel) => {
-    const res = await fetch(`/api/teacher/questions/${grade}/reset`, {
-      method: 'POST',
-      headers: authHeaders,
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { questions: ExamQuestion[] };
-      setQuestions((prev) => ({ ...prev, [grade]: data.questions }));
-      setConfigFeedback(`Bank soal Kelas ${grade} dikembalikan ke naskah PDF resmi.`);
-      window.setTimeout(() => setConfigFeedback(null), 3000);
-    }
+    await resetGradeQuestionsInFirestore(grade, questions[grade] ?? []);
+    setConfigFeedback(`Bank soal Kelas ${grade} dikembalikan ke naskah PDF resmi.`);
+    window.setTimeout(() => setConfigFeedback(null), 3000);
   };
 
   const handleDeleteQuestion = async (grade: GradeLevel, questionId: string) => {
-    const res = await fetch(`/api/teacher/questions/${grade}/${questionId}`, {
-      method: 'DELETE',
-      headers: authHeaders,
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { questions: ExamQuestion[] };
-      setQuestions((prev) => ({ ...prev, [grade]: data.questions }));
-    }
+    await deleteQuestionInFirestore(grade, questions[grade] ?? [], questionId);
   };
 
   const handleSaveQuestionModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingQuestion) return;
+    await saveQuestionInFirestore(
+      manageGrade,
+      questions[manageGrade] ?? [],
+      editingQuestion,
+      isNewQuestion
+    );
+    setEditingQuestion(null);
+    setIsNewQuestion(false);
+  };
 
-    const url = isNewQuestion
-      ? `/api/teacher/questions/${manageGrade}`
-      : `/api/teacher/questions/${manageGrade}/${editingQuestion.id}`;
-    const method = isNewQuestion ? 'POST' : 'PUT';
-
-    const res = await fetch(url, {
-      method,
-      headers: authHeaders,
-      body: JSON.stringify(editingQuestion),
-    });
-
-    if (res.ok) {
-      const data = (await res.json()) as { questions: ExamQuestion[] };
-      setQuestions((prev) => ({ ...prev, [manageGrade]: data.questions }));
-      setEditingQuestion(null);
-      setIsNewQuestion(false);
+  const handleAddAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminFeedback(null);
+    try {
+      await addAdminUserInFirestore(newAdminUid, newAdminEmail);
+      setNewAdminUid('');
+      setNewAdminEmail('');
+      setAdminFeedback('Pengawas berhasil ditambahkan.');
+    } catch (err) {
+      setAdminFeedback(err instanceof Error ? err.message : 'Gagal menambahkan pengawas.');
     }
   };
 
@@ -341,7 +311,7 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
     URL.revokeObjectURL(url);
   };
 
-  const activeConfig = configs?.[manageGrade];
+  const activeConfig = configs[manageGrade];
   const filteredQuestions = useMemo(() => {
     const list = questions[manageGrade] ?? [];
     const q = questionSearch.trim().toLowerCase();
@@ -397,7 +367,11 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
               <Radio className="h-3.5 w-3.5" />
-              <span>{wsConnected ? 'Pemantauan Langsung Tersambung' : 'Menghubungkan...'}</span>
+              <span>
+                {firestoreConnected
+                  ? 'Sinkronisasi Real-Time Firebase Aktif'
+                  : 'Menghubungkan ke Firestore...'}
+              </span>
             </span>
             <span aria-hidden="true">·</span>
             <span>SMP Ar Rohmah Bogor IIBS</span>
@@ -446,6 +420,15 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
               <span>Rekap Nilai</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setAdminModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <ShieldPlus className="h-3.5 w-3.5 text-[#0B5584]" />
+            <span>Pengawas</span>
+          </button>
 
           <button
             type="button"
@@ -541,7 +524,7 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
 
           {loading ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              Memuat data pemantauan ujian...
+              Menghubungkan data pemantauan Firebase...
             </div>
           ) : filteredSessions.length === 0 ? (
             <div className="p-12 text-center">
@@ -630,10 +613,11 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
                               Sedang Mengerjakan
                             </span>
                           )}
-                          {s.status === 'submitted' && (
+                          {(s.status === 'submitted' || s.status === 'finalizing') && (
                             <span className="font-semibold text-emerald-700">Selesai</span>
                           )}
-                          {s.status === 'terminated_violation' && (
+                          {(s.status === 'terminated_violation' ||
+                            s.status === 'terminated_finalizing') && (
                             <span className="font-semibold text-red-700">
                               Dihentikan (3x)
                             </span>
@@ -643,7 +627,7 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => void handleInspectStudent(s.id)}
+                              onClick={() => handleInspectStudent(s)}
                               title="Lihat detail jawaban & pembahasan"
                               className="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                             >
@@ -652,7 +636,7 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
                             {s.status === 'in_progress' && (
                               <button
                                 type="button"
-                                onClick={() => void handleForceSubmit(s.id)}
+                                onClick={() => void handleForceSubmit(s)}
                                 title="Akhiri ujian siswa sekarang"
                                 className="rounded-md border border-amber-200 bg-amber-50 p-1.5 text-amber-700 hover:bg-amber-100"
                               >
@@ -682,7 +666,6 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
       {/* TAB 2: MANAJEMEN SOAL OTOMATIS */}
       {activeTab === 'questions' && activeConfig && (
         <section className="mt-6 space-y-6">
-          {/* Grade Switcher & Automated Exam Rules */}
           <div className="rounded-xl border border-slate-200 bg-white p-6">
             <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1 self-start">
@@ -983,7 +966,89 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
         </section>
       )}
 
-      {/* Violation Detail Drawer/Modal */}
+      {/* Admin Registry Modal */}
+      {adminModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-900">
+                  Kelola Pengawas / Admin Firebase
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Admin utama: {PRIMARY_ADMIN_EMAIL}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-600">
+              UID Anda saat ini: <span className="font-mono font-semibold text-slate-900">{auth.currentUser?.uid ?? '-'}</span>
+            </div>
+
+            <form onSubmit={handleAddAdmin} className="mt-4 space-y-2.5 text-xs">
+              <input
+                type="text"
+                required
+                value={newAdminUid}
+                onChange={(e) => setNewAdminUid(e.target.value)}
+                placeholder="Firebase UID guru pengawas"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
+              />
+              <input
+                type="email"
+                required
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                placeholder="Email Google guru pengawas"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+              {adminFeedback && (
+                <div className="text-xs font-medium text-[#0B5584]">{adminFeedback}</div>
+              )}
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-[#0B5584] px-4 py-2 font-semibold text-white hover:bg-[#09446a]"
+              >
+                Tambah Pengawas
+              </button>
+            </form>
+
+            <div className="mt-4 max-h-40 space-y-1.5 overflow-y-auto border-t border-slate-200 pt-3 text-xs">
+              {admins.length === 0 ? (
+                <div className="text-slate-500">Belum ada pengawas tambahan.</div>
+              ) : (
+                admins.map((a) => (
+                  <div
+                    key={a.uid}
+                    className="flex items-center justify-between rounded border border-slate-200 px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-slate-800">{a.email}</div>
+                      <div className="truncate font-mono text-[10px] text-slate-500">{a.uid}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void removeAdminUserInFirestore(a.uid)}
+                      className="rounded p-1 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Violation Detail Modal */}
       {inspectingViolations && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">

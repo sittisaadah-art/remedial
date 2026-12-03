@@ -1,10 +1,25 @@
-import { ArrowRight, Lock, ShieldAlert, CheckCircle2, Clock, BookOpen } from 'lucide-react';
-import { useState } from 'react';
+import type { User } from 'firebase/auth';
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Lock,
+  LogIn,
+  LogOut,
+  ShieldAlert,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { ExamConfig, GradeLevel } from '../types/exam';
 
 interface StudentPortalProps {
   configs: Record<GradeLevel, ExamConfig> | null;
   questionCounts: Record<GradeLevel, number>;
+  firebaseUser: User | null;
+  authReady: boolean;
+  signingIn: boolean;
+  onGoogleSignIn: () => Promise<void>;
+  onGoogleSignOut: () => Promise<void>;
   onStartExam: (payload: {
     studentName: string;
     nis: string;
@@ -23,6 +38,11 @@ const ROMBEL_BY_GRADE: Record<GradeLevel, string[]> = {
 export function StudentPortal({
   configs,
   questionCounts,
+  firebaseUser,
+  authReady,
+  signingIn,
+  onGoogleSignIn,
+  onGoogleSignOut,
   onStartExam,
   loading,
   error,
@@ -33,6 +53,12 @@ export function StudentPortal({
   const [className, setClassName] = useState('7A');
   const [pledgeAccepted, setPledgeAccepted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (firebaseUser?.displayName && !studentName) {
+      setStudentName(firebaseUser.displayName);
+    }
+  }, [firebaseUser, studentName]);
 
   const activeConfig = configs?.[grade];
   const totalQ = questionCounts[grade] ?? 40;
@@ -45,6 +71,10 @@ export function StudentPortal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    if (!firebaseUser) {
+      setLocalError('Silakan masuk dengan akun Google Anda terlebih dahulu.');
+      return;
+    }
     if (studentName.trim().length < 2) {
       setLocalError('Silakan masukkan nama lengkap Anda terlebih dahulu.');
       return;
@@ -160,15 +190,55 @@ export function StudentPortal({
         {/* Right column: Student Identity & Launch Form */}
         <section className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 sm:p-8 lg:col-span-5">
           <form onSubmit={handleSubmit} className="flex h-full flex-col justify-between space-y-5">
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
                   Identitas Peserta Ujian
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Pilih jenjang kelas sesuai paket soal PSAS Anda.
+                  Masuk dengan akun Google dan pilih jenjang kelas sesuai paket soal PSAS Anda.
                 </p>
               </div>
+
+              {/* Google Auth Verification Box */}
+              {!authReady ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+                  Memeriksa status autentikasi akun...
+                </div>
+              ) : firebaseUser ? (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-emerald-800">Akun Google Terverifikasi</div>
+                    <div className="truncate text-emerald-700">{firebaseUser.email}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void onGoogleSignOut()}
+                    className="flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50 shrink-0"
+                  >
+                    <LogOut className="h-3 w-3" />
+                    <span>Ganti</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-3.5">
+                  <div className="text-xs font-semibold text-slate-800">
+                    Autentikasi Peserta Ujian
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                    Masuk menggunakan akun Google untuk menyimpan progres jawaban dan hasil ujian secara real-time.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void onGoogleSignIn()}
+                    disabled={signingIn}
+                    className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <LogIn className="h-3.5 w-3.5 text-[#0B5584]" />
+                    <span>{signingIn ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}</span>
+                  </button>
+                </div>
+              )}
 
               {/* Segmented Grade Selector */}
               <div>
@@ -225,6 +295,7 @@ export function StudentPortal({
                   <input
                     id="student-nis"
                     type="text"
+                    maxLength={40}
                     value={nis}
                     onChange={(e) => setNis(e.target.value)}
                     placeholder="Contoh: 20260701"
@@ -241,6 +312,7 @@ export function StudentPortal({
                   id="student-name"
                   type="text"
                   required
+                  maxLength={120}
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="Masukkan nama lengkap sesuai absensi"
@@ -273,18 +345,20 @@ export function StudentPortal({
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={loading || (activeConfig ? !activeConfig.isOpen : false)}
+                disabled={loading || !firebaseUser || (activeConfig ? !activeConfig.isOpen : false)}
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0B5584] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#09446a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5584] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Lock className="h-4 w-4" />
                 <span>
                   {loading
                     ? 'Mempersiapkan Ujian...'
+                    : !firebaseUser
+                    ? 'Masuk dengan Google Dahulu'
                     : activeConfig && !activeConfig.isOpen
                     ? `Ujian Kelas ${grade} Sedang Ditutup`
                     : `Mulai Ujian Kelas ${grade} (Layar Penuh)`}
                 </span>
-                {!loading && <ArrowRight className="h-4 w-4" />}
+                {!loading && firebaseUser && <ArrowRight className="h-4 w-4" />}
               </button>
             </div>
           </form>

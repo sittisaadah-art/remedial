@@ -61,7 +61,7 @@ export async function downloadStudentResultPdf(result: ExamResultPayload): Promi
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Yayasan Pendidikan Islam Ar Rohmah Malang · NPSN: 70061534', pageWidth - margin, y + 9.2, {
+  doc.text('Ar Rohmah Bogor IIBS · NPSN: 70061534', pageWidth - margin, y + 9.2, {
     align: 'right',
   });
   doc.text('Jl. Veteran III Jl. Tapos Lbc No. 18, Ciawi, Kab. Bogor', pageWidth - margin, y + 13.5, {
