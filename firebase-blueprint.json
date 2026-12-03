@@ -358,6 +358,33 @@
         }
       },
       "required": ["uid", "email", "addedAt"]
+    },
+    "TeacherSecurityPin": {
+      "title": "TeacherSecurityPin",
+      "description": "Admin-only salted SHA-256 hash for Teacher Dashboard PIN verification across preview and production environments.",
+      "type": "object",
+      "properties": {
+        "salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64
+        },
+        "pinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["salt", "pinHash", "updatedByUid", "updatedAt"]
     }
   },
   "firestore": {
@@ -384,6 +411,10 @@
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Additional teacher/admin UIDs granted access by the primary admin."
+    },
+    "/teacher_security/{docId}": {
+      "schema": { "$ref": "#/entities/TeacherSecurityPin" },
+      "description": "Admin-only hashed PIN config for Teacher Dashboard verification."
     }
   }
 }

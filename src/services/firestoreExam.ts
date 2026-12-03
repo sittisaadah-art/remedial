@@ -1198,3 +1198,58 @@ export async function removeAdminUserInFirestore(uid: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
   }
 }
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function generateHexSalt(byteLen = 16): string {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function saveTeacherPinInFirestore(pin: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Silakan masuk dengan akun Google pengawas terlebih dahulu.');
+  }
+  const salt = generateHexSalt(16);
+  const pinHash = await sha256Hex(`${salt}:${pin}`);
+  try {
+    await setDoc(doc(db, 'teacher_security', 'pin'), {
+      salt,
+      pinHash,
+      updatedByUid: user.uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'teacher_security/pin');
+  }
+}
+
+export async function verifyTeacherPinInFirestore(
+  pin: string
+): Promise<'verified' | 'invalid' | 'uninitialized'> {
+  try {
+    const snap = await getDoc(doc(db, 'teacher_security', 'pin'));
+    if (!snap.exists()) {
+      return 'uninitialized';
+    }
+    const data = snap.data() as { salt?: unknown; pinHash?: unknown };
+    if (typeof data.salt !== 'string' || typeof data.pinHash !== 'string') {
+      return 'uninitialized';
+    }
+    const computed = await sha256Hex(`${data.salt}:${pin}`);
+    return computed === data.pinHash ? 'verified' : 'invalid';
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'teacher_security/pin');
+  }
+}
+

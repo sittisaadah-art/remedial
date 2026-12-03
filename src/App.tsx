@@ -187,7 +187,7 @@ export default function App() {
   };
 
   const handleTeacherLogout = () => {
-    if (teacherToken) {
+    if (teacherToken && teacherToken !== 'firestore-admin-verified') {
       void fetch('/api/teacher/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${teacherToken}` },

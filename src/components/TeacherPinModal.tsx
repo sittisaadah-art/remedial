@@ -1,8 +1,12 @@
 import type { User } from 'firebase/auth';
-import { ExternalLink, KeyRound, LogIn, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { CheckCircle2, ExternalLink, KeyRound, LogIn, ShieldAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
-import { checkIsAdmin } from '../services/firestoreExam';
+import {
+  checkIsAdmin,
+  saveTeacherPinInFirestore,
+  verifyTeacherPinInFirestore,
+} from '../services/firestoreExam';
 
 interface TeacherPinModalProps {
   open: boolean;
@@ -17,8 +21,8 @@ interface TeacherPinModalProps {
 function parseFirestoreCheckError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   try {
-    const parsed = JSON.parse(raw) as { error?: string };
-    if (parsed.error) {
+    const parsed = JSON.parse(raw) as { error?: unknown };
+    if (typeof parsed.error === 'string') {
       if (parsed.error.includes('the client is offline')) {
         return 'Koneksi ke database Firebase sedang offline. Periksa jaringan internet Anda lalu coba kembali.';
       }
@@ -27,10 +31,25 @@ function parseFirestoreCheckError(err: unknown): string {
       }
       return `Gagal memeriksa hak akses pengawas di Firebase: ${parsed.error}`;
     }
+    if (parsed.error && typeof parsed.error === 'object' && 'message' in parsed.error) {
+      return `Gagal memeriksa hak akses pengawas di Firebase: ${String(
+        (parsed.error as { message?: unknown }).message ?? ''
+      )}`;
+    }
   } catch {
     // Plain error message
   }
   return `Gagal memeriksa hak akses pengawas di Firebase: ${raw}`;
+}
+
+function extractApiErrorMessage(rawError: unknown): string | null {
+  if (!rawError) return null;
+  if (typeof rawError === 'string') return rawError;
+  if (typeof rawError === 'object' && 'message' in rawError) {
+    const msg = (rawError as { message?: unknown }).message;
+    return typeof msg === 'string' ? msg : JSON.stringify(rawError);
+  }
+  return String(rawError);
 }
 
 export function TeacherPinModal({
@@ -47,13 +66,13 @@ export function TeacherPinModal({
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestNewTab, setSuggestNewTab] = useState(false);
-  const [suggestReload, setSuggestReload] = useState(false);
+  const [pendingPinClaim, setPendingPinClaim] = useState(false);
 
   useEffect(() => {
     if (open) {
       setError(null);
       setSuggestNewTab(false);
-      setSuggestReload(false);
+      setPendingPinClaim(false);
     }
   }, [open]);
 
@@ -64,7 +83,7 @@ export function TeacherPinModal({
   const handleGoogleSwitch = async () => {
     setError(null);
     setSuggestNewTab(false);
-    setSuggestReload(false);
+    setPendingPinClaim(false);
     setSigningIn(true);
     try {
       await onGoogleSignIn();
@@ -73,11 +92,53 @@ export function TeacherPinModal({
     }
   };
 
+  const handleClaimPinAndEnter = async () => {
+    if (pin.trim().length < 4) {
+      setError('PIN Guru minimal 4 karakter.');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await saveTeacherPinInFirestore(pin);
+      setPin('');
+      setPendingPinClaim(false);
+      onAuthenticated('firestore-admin-verified');
+    } catch (err) {
+      setError(parseFirestoreCheckError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFirestorePinFallback = async (): Promise<boolean> => {
+    try {
+      const status = await verifyTeacherPinInFirestore(pin);
+      if (status === 'verified') {
+        setPin('');
+        setPendingPinClaim(false);
+        onAuthenticated('firestore-admin-verified');
+        return true;
+      }
+      if (status === 'invalid') {
+        setError('PIN Guru salah. Silakan coba lagi.');
+        return true;
+      }
+      setPendingPinClaim(true);
+      setError(null);
+      return true;
+    } catch (fsErr) {
+      console.error('Firestore PIN fallback error:', fsErr);
+      setError(parseFirestoreCheckError(fsErr));
+      return false;
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuggestNewTab(false);
-    setSuggestReload(false);
+    setPendingPinClaim(false);
     setLoading(true);
 
     try {
@@ -107,10 +168,9 @@ export function TeacherPinModal({
         return;
       }
 
-      // 3. Verifikasi PIN Guru di server
-      let res: Response;
+      // 3. Verifikasi PIN Guru di server (dengan fallback Firestore khusus admin bila berjalan pada hosting statis)
       try {
-        res = await fetch('/api/teacher/login', {
+        const res = await fetch('/api/teacher/login', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -119,63 +179,65 @@ export function TeacherPinModal({
           credentials: 'same-origin',
           body: JSON.stringify({ pin }),
         });
+
+        const contentType = res.headers.get('content-type') || '';
+        const rawText = await res.text();
+        let data: { token?: unknown; error?: unknown } = {};
+        if (rawText) {
+          try {
+            data = JSON.parse(rawText) as { token?: unknown; error?: unknown };
+          } catch {
+            data = {};
+          }
+        }
+
+        if (res.ok && typeof data.token === 'string' && data.token.length > 0) {
+          void saveTeacherPinInFirestore(pin).catch(() => undefined);
+          setPin('');
+          onAuthenticated(data.token);
+          return;
+        }
+
+        const apiErrText = extractApiErrorMessage(data.error);
+        const isExplicitWrongPin =
+          res.status === 401 &&
+          typeof data.error === 'string' &&
+          apiErrText !== null;
+
+        if (isExplicitWrongPin) {
+          setError(apiErrText);
+          return;
+        }
+
+        // Endpoint /api/teacher/login tidak tersedia di gateway/static host (mis. 404/405/HTML/{code,message})
+        if (
+          !contentType.includes('application/json') ||
+          res.redirected ||
+          res.status >= 400
+        ) {
+          await handleFirestorePinFallback();
+          return;
+        }
+
+        setError(apiErrText || 'PIN Guru salah. Silakan coba lagi.');
       } catch (fetchErr) {
         console.error('Teacher PIN fetch error:', fetchErr);
-        if (isInIframe) {
+        const handled = await handleFirestorePinFallback();
+        if (!handled && isInIframe) {
           setSuggestNewTab(true);
-          setError(
-            'Permintaan verifikasi PIN terblokir di dalam frame pratinjau. Buka halaman ujian di tab baru lalu coba masuk Dashboard Guru kembali.'
-          );
-        } else {
-          setSuggestReload(true);
-          const detail = fetchErr instanceof Error ? fetchErr.message : 'Koneksi terputus';
-          setError(
-            `Tidak dapat menghubungi server verifikasi PIN (${detail}). Muat ulang halaman lalu coba kembali.`
-          );
-        }
-        return;
-      }
-
-      const contentType = res.headers.get('content-type') || '';
-      const rawText = await res.text();
-      let data: { token?: string; error?: string } = {};
-      if (rawText) {
-        try {
-          data = JSON.parse(rawText) as { token?: string; error?: string };
-        } catch {
-          data = {};
         }
       }
-
-      if (!contentType.includes('application/json') || res.redirected) {
-        console.error('Unexpected non-JSON response from /api/teacher/login:', res.status, contentType);
-        if (isInIframe) {
-          setSuggestNewTab(true);
-          setError(
-            `Sesi pratinjau mengalihkan permintaan verifikasi (HTTP ${res.status}). Silakan buka halaman di tab baru untuk masuk Dashboard Guru.`
-          );
-        } else {
-          setSuggestReload(true);
-          setError(
-            `Server verifikasi PIN mengembalikan respons tidak terduga (HTTP ${res.status}). Muat ulang halaman untuk menyegarkan sesi lalu coba lagi.`
-          );
-        }
-        return;
-      }
-
-      if (!res.ok || !data.token) {
-        setError(data.error || 'PIN Guru salah. Silakan coba lagi.');
-        return;
-      }
-
-      setPin('');
-      onAuthenticated(data.token);
     } finally {
       setLoading(false);
     }
   };
 
-  const displayError = error || authError;
+  const displayError =
+    typeof error === 'string'
+      ? error
+      : typeof authError === 'string'
+        ? authError
+        : null;
   const showNewTabButton = suggestNewTab || authSuggestNewTab;
 
   return (
@@ -219,13 +281,18 @@ export function TeacherPinModal({
                 className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 shrink-0 disabled:opacity-50"
               >
                 <LogIn className="h-3 w-3 text-[#0B5584]" />
-                <span>{signingIn ? 'Menghubungkan...' : firebaseUser ? 'Ganti Akun' : 'Masuk Google'}</span>
+                <span>
+                  {signingIn ? 'Menghubungkan...' : firebaseUser ? 'Ganti Akun' : 'Masuk Google'}
+                </span>
               </button>
             </div>
           </div>
 
           <div>
-            <label htmlFor="teacher-pin-input" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="teacher-pin-input"
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+            >
               Masukkan PIN Guru
             </label>
             <input
@@ -239,6 +306,27 @@ export function TeacherPinModal({
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-[#0B5584] focus:outline-none focus:ring-2 focus:ring-[#0B5584]/20"
             />
           </div>
+
+          {pendingPinClaim && firebaseUser && (
+            <div className="space-y-2.5 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-slate-700">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5584]" />
+                <p className="leading-relaxed">
+                  Akun pengawas <strong className="font-semibold">{firebaseUser.email}</strong>{' '}
+                  terverifikasi, namun PIN akses belum tersimpan di Firebase untuk mode pratinjau
+                  ini. Simpan PIN yang baru Anda masukkan sebagai PIN Dashboard Guru?
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleClaimPinAndEnter()}
+                className="flex w-full items-center justify-center rounded-lg bg-[#0B5584] px-3 py-2 text-xs font-semibold text-white hover:bg-[#09446a] disabled:opacity-50"
+              >
+                {loading ? 'Menyimpan...' : 'Aktifkan PIN & Masuk Dashboard'}
+              </button>
+            </div>
+          )}
 
           {displayError && (
             <div className="space-y-2">
@@ -259,16 +347,6 @@ export function TeacherPinModal({
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>Buka di Tab Baru untuk Login</span>
                 </a>
-              )}
-              {suggestReload && (
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Muat Ulang Halaman</span>
-                </button>
               )}
             </div>
           )}

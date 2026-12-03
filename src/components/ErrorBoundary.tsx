@@ -10,20 +10,26 @@ interface ErrorBoundaryState {
   errorMessage: string;
 }
 
-function parseFriendlyErrorMessage(raw: string): string {
+function parseFriendlyErrorMessage(raw: unknown): string {
+  const rawStr = typeof raw === 'string' ? raw : raw instanceof Error ? raw.message : String(raw ?? '');
   try {
-    const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
-    if (parsed.error && parsed.error.includes('Quota exceeded')) {
-      return 'Batas kuota harian Firebase Firestore telah tercapai. Kuota akan direset keesokan harinya.';
+    const parsed = JSON.parse(rawStr) as { error?: unknown; operationType?: string; path?: string };
+    if (typeof parsed.error === 'string') {
+      if (parsed.error.includes('Quota exceeded')) {
+        return 'Batas kuota harian Firebase Firestore telah tercapai. Kuota akan direset keesokan harinya.';
+      }
+      if (parsed.error.includes('Missing or insufficient permissions')) {
+        return `Akses ditolak oleh aturan keamanan database (${parsed.operationType ?? 'read'} pada ${parsed.path ?? 'dokumen'}). Pastikan Anda masuk menggunakan akun Google yang sesuai.`;
+      }
+      return parsed.error;
     }
-    if (parsed.error && parsed.error.includes('Missing or insufficient permissions')) {
-      return `Akses ditolak oleh aturan keamanan database (${parsed.operationType ?? 'read'} pada ${parsed.path ?? 'dokumen'}). Pastikan Anda masuk menggunakan akun Google yang sesuai.`;
+    if (parsed.error && typeof parsed.error === 'object' && 'message' in parsed.error) {
+      return String((parsed.error as { message?: unknown }).message ?? rawStr);
     }
-    if (parsed.error) return parsed.error;
   } catch {
     // Not structured JSON error
   }
-  return raw || 'Terjadi kesalahan pada aplikasi.';
+  return rawStr || 'Terjadi kesalahan pada aplikasi.';
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
