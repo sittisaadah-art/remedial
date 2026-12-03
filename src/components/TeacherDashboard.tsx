@@ -790,7 +790,7 @@ export function TeacherDashboard({ token, onLogout }: TeacherDashboardProps) {
                   value={activeConfig.durationMinutes}
                   onChange={(e) =>
                     void handleSaveConfig(manageGrade, {
-                      durationMinutes: Number(e.target.value) || 90,
+                      durationMinutes: Number(e.target.value) || 60,
                     })
                   }
                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1 font-mono text-xs tabular-nums"

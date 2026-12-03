@@ -70,8 +70,6 @@ export function StudentPortal({
         <section className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 sm:p-8 lg:col-span-7">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-              <span>Yayasan Pendidikan Islam Ar Rohmah Malang</span>
-              <span aria-hidden="true">·</span>
               <span>NPSN 70061534</span>
               <span aria-hidden="true">·</span>
               <span>Semester Ganjil 2026/2027</span>
@@ -103,7 +101,7 @@ export function StudentPortal({
                   <span>Alokasi Waktu</span>
                 </div>
                 <div className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900">
-                  {activeConfig?.durationMinutes ?? 90} Menit
+                  {activeConfig?.durationMinutes ?? 60} Menit
                 </div>
                 <div className="text-xs text-slate-500">Penilaian otomatis</div>
               </div>
